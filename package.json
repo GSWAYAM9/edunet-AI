@@ -10,6 +10,7 @@
     "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "@better-auth/infra": "^0.4.36",
     "@google/genai": "^3.11.1",
     "better-auth": "^1.7.30",
     "lucide-react": "^1.94.0",

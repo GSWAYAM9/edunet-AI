@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
+import { dash } from "@better-auth/infra";
 import { pool } from "./db";
 
 const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -45,7 +46,8 @@ export const auth = betterAuth({
       onboarded: { type: "boolean", required: false, defaultValue: false, input: true },
     },
   },
-  plugins: [nextCookies()],
+  // dash() connects the Better Auth dashboard; it only activates when BETTER_AUTH_API_KEY is set.
+  plugins: [...(process.env.BETTER_AUTH_API_KEY ? [dash()] : []), nextCookies()],
 });
 
 export type Session = typeof auth.$Infer.Session;

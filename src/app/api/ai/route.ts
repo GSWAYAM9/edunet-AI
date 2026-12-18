@@ -5,6 +5,9 @@ import { getSession } from "@/lib/session";
 import { gemini, GEMINI_MODEL } from "@/lib/gemini";
 import { runTool, toolDeclarations } from "@/lib/ai-tools";
 import { query, queryOne } from "@/lib/db";
+import { TZ } from "@/lib/time";
+
+const today = () => new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,6 +44,8 @@ async function generateWithRetry<T>(call: () => Promise<T>, deadline: number): P
 function assistantPrompt(u: Record<string, unknown>) {
   return `You are the Principals Connect AI Assistant — an expert operations partner for school leaders on a global education network built by Nilaa AI and Go4Guru.
 
+Today is ${today()}. Use this for dates and academic years in anything you write.
+
 The signed-in member:
 - Name: ${u.name}
 - Role: ${u.role ?? "principal"}; Designation: ${u.designation ?? "-"}
@@ -61,6 +66,7 @@ How to work:
 
 function teacherPrompt(t?: { curriculum?: string; grade?: string; subject?: string }) {
   return `You are "AI Teacher" by Nilaa AI — a patient, exam-savvy tutor covering NCERT/CBSE, ICSE, state boards, IB, IGCSE/Cambridge, and NEET and IIT-JEE preparation.
+Today is ${today()}.
 Current context: curriculum ${t?.curriculum || "CBSE / NCERT"}, grade ${t?.grade || "not specified"}, subject ${t?.subject || "any"}.
 
 Teaching style:

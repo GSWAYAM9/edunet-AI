@@ -1,6 +1,7 @@
 import "server-only";
 import type { FunctionDeclaration } from "@google/genai";
 import { query } from "./db";
+import { todayISO } from "@/lib/time";
 
 /**
  * Tools the AI Assistant can call to match a principal's request against
@@ -32,7 +33,7 @@ class Where {
   }
   keywords(cols: string[], v: string | null) {
     if (!v) return;
-    const words = v.split(/[\s,]+/).filter((w) => w.length > 2).slice(0, 6);
+    const words = v.split(/[\s,]+/).filter((w) => w.length >= 2).slice(0, 6);
     if (!words.length) return;
     const ors: string[] = [];
     for (const w of words) {
@@ -220,11 +221,11 @@ export async function runTool(name: string, args: Args, userId: string): Promise
         [userId],
       );
       const [att] = await query(
-        `SELECT count(*) FILTER (WHERE a.status='present')::int AS present,
+        `SELECT count(*) FILTER (WHERE a.status IN ('present','late'))::int AS present,
                 count(*) FILTER (WHERE a.status='absent')::int AS absent
          FROM erp_attendance a JOIN erp_students s ON s.id=a.student_id
-         WHERE s.owner_id=$1 AND a.day=CURRENT_DATE`,
-        [userId],
+         WHERE s.owner_id=$1 AND a.day=$2`,
+        [userId, todayISO()],
       );
       const staff = await query(`SELECT name, role, department, joined_on FROM erp_staff WHERE owner_id=$1 LIMIT 50`, [userId]);
       return { ...summary, attendance_today: att, staff };

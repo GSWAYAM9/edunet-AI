@@ -102,8 +102,8 @@ export function Avatar({ name, image, size = 40 }: { name: string; image?: strin
   );
 }
 
-/** Times render on the server, so use a fixed display time zone (set APP_TIMEZONE to change). */
-export const TZ = process.env.APP_TIMEZONE || "Asia/Kolkata";
+import { TZ, todayISO } from "@/lib/time";
+export { TZ, todayISO };
 export const fmtDate = (d: string | Date | null) =>
   d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: TZ }) : "—";
 export const fmtDateTime = (d: string | Date) =>

@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { todayISO } from "@/lib/time";
 
 // ───────── helpers ─────────
 function s(fd: FormData, key: string, max = 500): string {
@@ -214,7 +215,7 @@ export async function erpAddStaff(fd: FormData) {
   const u = await requireUser();
   await query(`INSERT INTO erp_staff (owner_id, name, role, department, salary, phone, joined_on) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
     [u.id, req(fd, "name", 120), req(fd, "role", 60), s(fd, "department", 60) || null, Math.max(0, n(fd, "salary")),
-     s(fd, "phone", 30) || null, s(fd, "joined_on", 10) || new Date().toISOString().slice(0, 10)]);
+     s(fd, "phone", 30) || null, s(fd, "joined_on", 10) || todayISO()]);
   revalidatePath("/dashboard/erp");
 }
 

@@ -1,7 +1,7 @@
 import { LayoutDashboard, Trash2 } from "lucide-react";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { Empty, Field, FormPanel, PageHeader, Stat, Tabs, fmtDate, money } from "@/components/ui";
+import { Empty, Field, FormPanel, PageHeader, Stat, Tabs, fmtDate, money, todayISO } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { erpAddRoute, erpAddStaff, erpAddStudent, erpDelete, erpRecordPayment, erpSaveAttendance, erpSetAdmission } from "../actions";
 
@@ -64,7 +64,7 @@ async function Overview({ userId, students, routes }: { userId: string; students
   const paid = enrolled.reduce((a, s) => a + Number(s.fee_paid), 0);
   const att = await queryOne<{ present: number; marked: number }>(
     `SELECT count(*) FILTER (WHERE a.status IN ('present','late'))::int AS present, count(*)::int AS marked
-     FROM erp_attendance a JOIN erp_students s ON s.id=a.student_id WHERE s.owner_id=$1 AND a.day=CURRENT_DATE`, [userId]);
+     FROM erp_attendance a JOIN erp_students s ON s.id=a.student_id WHERE s.owner_id=$1 AND a.day=$2`, [userId, todayISO()]);
   const staff = await queryOne<{ n: number }>(`SELECT count(*)::int AS n FROM erp_staff WHERE owner_id=$1`, [userId]);
   return (
     <div className="space-y-6">
@@ -187,7 +187,7 @@ function Fees({ students }: { students: Student[] }) {
 }
 
 async function Attendance({ students, day }: { students: Student[]; day?: string }) {
-  const d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10);
+  const d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayISO();
   const list = students.filter((s) => s.admission_status === "enrolled");
   if (!list.length) return <Empty title="No students yet" hint="Add students to start marking attendance." />;
   const marks = await query<{ student_id: number; status: string }>(
@@ -224,8 +224,8 @@ async function Academics({ userId }: { userId: string }) {
   const rows = await query<{ grade: string; section: string | null; students: number; att: number | null }>(
     `SELECT s.grade, s.section, count(DISTINCT s.id)::int AS students,
             round(100.0 * count(a.*) FILTER (WHERE a.status IN ('present','late')) / NULLIF(count(a.*),0))::int AS att
-     FROM erp_students s LEFT JOIN erp_attendance a ON a.student_id=s.id AND a.day > CURRENT_DATE - 30
-     WHERE s.owner_id=$1 AND s.admission_status='enrolled' GROUP BY s.grade, s.section ORDER BY s.grade, s.section`, [userId]);
+     FROM erp_students s LEFT JOIN erp_attendance a ON a.student_id=s.id AND a.day > $2::date - 30
+     WHERE s.owner_id=$1 AND s.admission_status='enrolled' GROUP BY s.grade, s.section ORDER BY s.grade, s.section`, [userId, todayISO()]);
   if (!rows.length) return <Empty title="No classes yet" hint="Classes appear here once students are enrolled." />;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

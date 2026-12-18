@@ -68,6 +68,6 @@ src/app/dashboard/actions.ts     All server actions (every write checks the sess
 src/app/api/ai/route.ts          Gemini endpoint (assistant + AI teacher)
 src/lib/auth.ts                  Better Auth config (profile fields)
 src/lib/ai-tools.ts              Tools Gemini calls to match requests to platform data
-db/schema.sql, db/seed.sql       App tables and sample data
+db/schema.sql                    App tables
 scripts/migrate.ts               Migration runner
 ```

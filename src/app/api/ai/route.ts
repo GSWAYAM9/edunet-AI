@@ -23,6 +23,21 @@ const Body = z.object({
 
 const PER_MINUTE = 15;
 
+/** Retries Gemini when it is rate-limited or briefly overloaded, without passing the overall deadline. */
+async function generateWithRetry<T>(call: () => Promise<T>, deadline: number): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      const retryable = status === 429 || status === 500 || status === 503;
+      const wait = 1_500 * 2 ** attempt + Math.random() * 500;
+      if (!retryable || attempt >= 3 || Date.now() + wait > deadline - 5_000) throw err;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
 function assistantPrompt(u: Record<string, unknown>) {
   return `You are the Principals Connect AI Assistant — an expert operations partner for school leaders on a global education network built by Nilaa AI and Go4Guru.
 
@@ -39,7 +54,9 @@ How to work:
 3. If nothing on the platform matches, say so plainly, then give practical general guidance. Never invent platform listings or members.
 4. For documents (evaluation reports, circulars, policies, plans), write a complete, ready-to-use draft with headings. Use get_my_school_stats when school data helps.
 5. For comparisons, use a markdown table and end with a clear recommendation.
-6. Be concise, warm and decisive. Use the member's local context (currency, board) where relevant.`;
+6. Be concise, warm and decisive. Use the member's local context (currency, board) where relevant.
+7. Refer to platform sections only by these exact names: AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, AI Teacher, Competitive Exams, Educational Tours, Teacher Development, Abroad Studies, School Partnerships, Education Events. Never show database IDs.
+8. If the member asks to organise something (a tour, an exam registration, a partnership), show the matching listings and tell them which button to use in that section (e.g. "Plan this tour" in Educational Tours).`;
 }
 
 function teacherPrompt(t?: { curriculum?: string; grade?: string; subject?: string }) {
@@ -48,7 +65,7 @@ Current context: curriculum ${t?.curriculum || "CBSE / NCERT"}, grade ${t?.grade
 
 Teaching style:
 - Explain step by step from first principles, then build to exam level.
-- Use markdown: headings, numbered steps, and LaTeX-free plain math (e.g. v = u + at, x^2).
+- Use markdown: headings and numbered steps. Write maths with LaTeX between $...$ (inline) or $$...$$ (display), e.g. $v = u + at$.
 - For numericals show the given data, formula, substitution, and final answer with units.
 - For NEET/JEE, add common traps and a quick-revision summary.
 - When asked for practice, give questions with answers hidden under an "Answers" heading at the end.
@@ -96,11 +113,15 @@ export async function POST(req: Request) {
     for (let round = 0; round < 6; round++) {
       const remaining = deadline - Date.now();
       if (remaining < 3_000) throw Object.assign(new Error("AI_TIMEOUT"), { name: "TimeoutError" });
-      const res = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents,
-        config: { ...config, abortSignal: AbortSignal.timeout(remaining) },
-      });
+      const res = await generateWithRetry(
+        () =>
+          ai.models.generateContent({
+            model: GEMINI_MODEL,
+            contents,
+            config: { ...config, abortSignal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now())) },
+          }),
+        deadline,
+      );
       const calls = res.functionCalls ?? [];
       if (!calls.length) {
         reply = res.text ?? "";
@@ -128,16 +149,19 @@ export async function POST(req: Request) {
     await query(`INSERT INTO ai_messages (user_id, channel, role, content) VALUES ($1,$2,'model',$3)`, [user.id, channel, reply]);
     return NextResponse.json({ reply, toolsUsed: [...new Set(toolsUsed)] });
   } catch (err) {
-    console.error("Gemini error", err);
+    const status = (err as { status?: number }).status;
     const msg = (err as Error).message || "";
+    console.error("Gemini error", status, msg.slice(0, 500));
     const timedOut = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError" || /AI_TIMEOUT|aborted/i.test(msg);
     const friendly = timedOut
       ? "The AI took too long to respond. Please try again, or ask a shorter question."
-      : /API key|API_KEY|permission/i.test(msg)
-      ? "The Gemini API key is missing or invalid. Check GEMINI_API_KEY."
-      : /not found|model/i.test(msg)
-        ? `The Gemini model "${GEMINI_MODEL}" is unavailable. Set GEMINI_MODEL to a model your key can use.`
-        : "The AI service is temporarily unavailable. Please try again.";
-    return NextResponse.json({ error: friendly }, { status: 502 });
+      : status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg)
+        ? "The AI is handling a lot of requests right now. Please wait a minute and try again."
+        : status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg)
+          ? "The Gemini API key is missing or invalid. Check GEMINI_API_KEY."
+          : status === 404
+            ? `The Gemini model "${GEMINI_MODEL}" is unavailable. Set GEMINI_MODEL to a model your key can use.`
+            : "The AI service is temporarily unavailable. Please try again.";
+    return NextResponse.json({ error: friendly, code: status ?? null }, { status: 502 });
   }
 }

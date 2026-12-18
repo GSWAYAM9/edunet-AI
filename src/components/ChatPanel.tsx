@@ -2,6 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 import { LoaderCircle, Mic, MicOff, RotateCcw, Send, Sparkles } from "lucide-react";
 
 type Msg = { role: "user" | "model"; content: string; tools?: string[] };
@@ -129,7 +132,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
                         {m.tools.map((t) => <span key={t} className="chip">🔎 {TOOL_LABELS[t] ?? t}</span>)}
                       </div>
                     )}
-                    <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown></div>
+                    <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{m.content}</ReactMarkdown></div>
                   </div>
                 </div>
               ),

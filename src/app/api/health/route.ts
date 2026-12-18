@@ -22,7 +22,7 @@ export async function GET() {
   } catch (e) {
     const err = e as { code?: string; message?: string };
     // Error codes/short reasons are safe to show; they never contain credentials.
-    dbError = err.code ?? (err.message ?? "error").replace(/\/\/[^@]*@/g, "//***@").slice(0, 120);
+    dbError = [err.code, err.message ?? "error"].filter(Boolean).join(": ").replace(/\/\/[^@]*@/g, "//***@").slice(0, 120);
   }
 
   let admin = false;

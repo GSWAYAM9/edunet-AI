@@ -54,7 +54,7 @@ export default async function PartnershipsPage({ searchParams }: { searchParams:
         <select name="kind" defaultValue={sp.kind ?? ""} className="input w-auto"><option value="">All types</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
         <input name="country" defaultValue={sp.country} placeholder="Country" className="input w-44" />
       </FilterBar>
-      {rows.length === 0 ? <Empty title="No opportunities found" /> : (
+      {rows.length === 0 ? <Empty title={sp.kind || sp.country ? "No opportunities match" : "No partnership opportunities yet"} hint="Be the first — post what your school is looking for above." /> : (
         <div className="grid gap-4 md:grid-cols-2">
           {rows.map((p) => (
             <article key={p.id} className="card flex flex-col p-5">

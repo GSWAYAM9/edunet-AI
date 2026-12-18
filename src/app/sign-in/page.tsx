@@ -5,7 +5,8 @@ import SignInForm from "./SignInForm";
 
 export const metadata = { title: "Sign in – Principals Connect AI" };
 
-export default async function SignInPage() {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+  const { reset } = await searchParams;
   if (await getSession()) redirect("/dashboard");
-  return <SignInForm googleEnabled={isGoogleEnabled} />;
+  return <SignInForm googleEnabled={isGoogleEnabled} justReset={reset === "1"} />;
 }

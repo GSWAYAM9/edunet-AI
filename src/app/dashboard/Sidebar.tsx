@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Home, LogOut, Menu, Settings, X } from "lucide-react";
+import { Home, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui";
 import { MODULES, ROLES } from "@/lib/modules";
@@ -10,7 +10,7 @@ import { signOut } from "@/lib/auth-client";
 
 type U = { name: string; email: string; image: string | null; role: string; organization: string | null };
 
-export function Sidebar({ user }: { user: U }) {
+export function Sidebar({ user, isAdmin = false }: { user: U; isAdmin?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -45,6 +45,7 @@ export function Sidebar({ user }: { user: U }) {
         {MODULES.slice(1).map((m) => item(`/dashboard/${m.slug}`, m.name, m.icon))}
         <p className="px-3 pb-1 pt-5 text-[0.62rem] font-bold uppercase tracking-[0.2em] text-white/35">Account</p>
         {item("/dashboard/profile", "Profile & settings", Settings)}
+        {isAdmin && item("/dashboard/admin", "Admin", ShieldCheck)}
       </nav>
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/5 p-3">
         <Avatar name={user.name} image={user.image} size={36} />

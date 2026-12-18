@@ -88,6 +88,7 @@ export default async function Overview() {
       <section className="grid gap-6 lg:grid-cols-3">
         <div className="card p-5 lg:col-span-1">
           <h3 className="mb-4 flex items-center gap-2 font-semibold"><Briefcase size={16} /> Latest vacancies</h3>
+          {jobs.length === 0 && <p className="text-sm text-ink-900/55">No vacancies yet. Schools can post one in the Job Portal.</p>}
           <ul className="space-y-3">
             {jobs.map((j) => (
               <li key={j.id}>
@@ -103,6 +104,7 @@ export default async function Overview() {
 
         <div className="card p-5">
           <h3 className="mb-4 flex items-center gap-2 font-semibold"><CalendarDays size={16} /> Upcoming events</h3>
+          {events.length === 0 && <p className="text-sm text-ink-900/55">No upcoming events yet.</p>}
           <ul className="space-y-3">
             {events.map((e) => (
               <li key={e.id} className="flex gap-3">

@@ -14,7 +14,7 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
           </h2>
           <ul className="mt-8 space-y-3 text-sm text-white/75">
             {[
-              "Network with principals across 40+ countries",
+              "Network with school leaders worldwide",
               "Global job portal and vendor marketplace",
               "School ERP and an AI assistant included",
             ].map((x) => (

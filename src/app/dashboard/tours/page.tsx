@@ -14,7 +14,7 @@ export default async function ToursPage({ searchParams }: { searchParams: Promis
   const params: unknown[] = [u.id];
   let where = "";
   if (sp.region) { params.push(sp.region); where = `WHERE region = $2`; }
-  const tours = await query<{ id: number; title: string; destination: string; region: string; duration_days: number; price_per_student: string; min_group: number; grades: string | null; highlights: string; description: string; enquired: boolean }>(
+  const tours = await query<{ id: number; title: string; destination: string; region: string; duration_days: number; price_per_student: string; min_group: number; grades: string | null; highlights: string; description: string; link: string | null; enquired: boolean }>(
     `SELECT t.*, EXISTS (SELECT 1 FROM enquiries e WHERE e.item_type='tour' AND e.item_id=t.id AND e.user_id=$1) AS enquired FROM tours t ${where} ORDER BY id`, params);
   const mine = await query<{ id: number; title: string; meta: Record<string, string>; status: string; created_at: string }>(
     `SELECT e.id, t.title, e.meta, e.status, e.created_at FROM enquiries e JOIN tours t ON t.id=e.item_id WHERE e.item_type='tour' AND e.user_id=$1 ORDER BY e.created_at DESC`, [u.id]);
@@ -36,7 +36,7 @@ export default async function ToursPage({ searchParams }: { searchParams: Promis
           <option value="">All destinations</option>{REGIONS.map((r) => <option key={r}>{r}</option>)}
         </select>
       </FilterBar>
-      {tours.length === 0 ? <Empty title="No tours found" /> : (
+      {tours.length === 0 ? <Empty title={sp.region ? "No tours for this destination yet" : "No tours listed yet"} hint="New educational tours appear here as soon as they are published." /> : (
         <div className="grid gap-5 lg:grid-cols-2">
           {tours.map((t) => (
             <article key={t.id} className="card overflow-hidden">
@@ -52,6 +52,7 @@ export default async function ToursPage({ searchParams }: { searchParams: Promis
                 </div>
                 <p className="mt-3 text-sm"><span className="font-semibold">Highlights:</span> {t.highlights}</p>
                 <p className="mt-1 text-sm text-ink-900/65">{t.description}</p>
+                {t.link && <a href={t.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-semibold text-ink-700 hover:underline">Official website →</a>}
                 <div className="mt-4">
                   {t.enquired ? <span className="chip bg-emerald-50 text-emerald-700">✓ Enquiry sent — our team will contact you</span> : (
                     <details>

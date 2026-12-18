@@ -160,7 +160,7 @@ export default function SignUpForm({ googleEnabled }: { googleEnabled: boolean }
             <ProfileFields value={profile} onChange={setProfile} />
             <label className="flex items-start gap-2.5 text-sm text-ink-900/70">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-              I agree to the Terms of Service and Privacy Policy, and confirm the information above is accurate.
+              I agree to the <Link href="/terms" target="_blank" className="font-semibold underline">Terms of Service</Link> and <Link href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</Link>, and confirm the information above is accurate.
             </label>
           </div>
         )}

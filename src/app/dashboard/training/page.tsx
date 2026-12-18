@@ -14,7 +14,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
   const where: string[] = [];
   if (sp.audience) { params.push(sp.audience); where.push(`audience = $${params.length}`); }
   if (sp.q) { params.push(`%${sp.q}%`); where.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length})`); }
-  const rows = await query<{ id: number; title: string; provider: string; audience: string; format: string; duration: string; certification: boolean; price: string | null; description: string; enrolled: boolean }>(
+  const rows = await query<{ id: number; title: string; provider: string; audience: string; format: string; duration: string; certification: boolean; price: string | null; description: string; link: string | null; enrolled: boolean }>(
     `SELECT t.*, EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id=$1 AND e.item_type='training' AND e.item_id=t.id) AS enrolled
      FROM trainings t ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id`, params);
   return (
@@ -27,7 +27,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
           <option value="">Everyone</option>{["Principals", "Teachers", "Admin staff"].map((a) => <option key={a}>{a}</option>)}
         </select>
       </FilterBar>
-      {rows.length === 0 ? <Empty title="No courses found" /> : (
+      {rows.length === 0 ? <Empty title={sp.q || sp.audience ? "No courses match" : "No courses listed yet"} hint="New training programmes appear here as soon as they are published." /> : (
         <div className="grid gap-4 md:grid-cols-2">
           {rows.map((t) => (
             <article key={t.id} className="card flex flex-col p-5">
@@ -36,6 +36,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
               <h3 className="mt-3 font-bold">{t.title}</h3>
               <p className="text-sm text-ink-900/55">{t.provider}</p>
               <p className="mt-2 text-sm text-ink-900/70">{t.description}</p>
+              {t.link && <a href={t.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-semibold text-ink-700 hover:underline">Official website →</a>}
               <div className="mt-auto flex items-center justify-between pt-4">
                 <p className="font-semibold">{t.price ?? "—"}</p>
                 <form action={toggleEnrollment}>

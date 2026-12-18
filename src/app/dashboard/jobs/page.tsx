@@ -79,7 +79,7 @@ async function Browse({ userId, sp, org, country, city }: { userId: string; sp: 
       </FilterBar>
 
       <p className="mb-3 text-sm text-ink-900/55">{jobs.length} vacanc{jobs.length === 1 ? "y" : "ies"}</p>
-      {jobs.length === 0 ? <Empty title="No vacancies match" hint="Clear filters or ask the AI Assistant." /> : (
+      {jobs.length === 0 ? <Empty title={sp.q || sp.category || sp.country || sp.acc ? "No vacancies match" : "No vacancies posted yet"} hint="Schools can post a vacancy with “Post a vacancy” above." /> : (
         <div className="space-y-4">
           {jobs.map((j) => (
             <article key={j.id} id={`job-${j.id}`} className="card p-5">

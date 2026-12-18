@@ -88,25 +88,30 @@ export default async function Home() {
               <div className="flex items-center gap-2 border-b border-ink-900/5 bg-paper px-5 py-3">
                 <Sparkles size={16} className="text-gold-600" />
                 <span className="text-sm font-semibold">AI Assistant</span>
-                <span className="ml-auto chip bg-emerald-50 text-emerald-700">● Live matching</span>
+                <span className="ml-auto chip bg-emerald-50 text-emerald-700">● Matches real listings</span>
               </div>
               <div className="space-y-4 p-5">
                 <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink-900 px-4 py-2.5 text-sm text-white">
                   Find principal vacancies in Dubai with accommodation.
                 </div>
                 <div className="max-w-[95%] rounded-2xl rounded-bl-sm bg-paper px-4 py-3 text-sm">
-                  <p className="font-medium">I found 2 matching roles on the Job Portal:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="chip bg-white">🔎 Job Portal</span>
+                    <span className="chip bg-white">🔎 Members</span>
+                  </div>
+                  <p className="mt-2.5 font-medium">Here&apos;s how I answer this:</p>
                   <ul className="mt-2 space-y-2">
-                    <li className="rounded-xl bg-white p-3 ring-1 ring-ink-900/5">
-                      <p className="font-semibold">Principal – K-12 International School</p>
-                      <p className="text-xs text-ink-900/60">CBSE · Dubai · AED 38–45k/month · Family accommodation</p>
-                    </li>
-                    <li className="rounded-xl bg-white p-3 ring-1 ring-ink-900/5">
-                      <p className="font-semibold">Vice Principal (Academics)</p>
-                      <p className="text-xs text-ink-900/60">IGCSE · Abu Dhabi · Housing allowance</p>
-                    </li>
+                    {[
+                      ["Search live vacancies", "Principal roles in Dubai posted by schools on the network"],
+                      ["Filter by your needs", "Accommodation, board, salary and experience"],
+                      ["Show the best matches", "With one-click apply from the Job Portal"],
+                    ].map(([t, d]) => (
+                      <li key={t} className="rounded-xl bg-white p-3 ring-1 ring-ink-900/5">
+                        <p className="font-semibold">{t}</p>
+                        <p className="text-xs text-ink-900/60">{d}</p>
+                      </li>
+                    ))}
                   </ul>
-                  <p className="mt-2 text-xs text-ink-900/60">Apply in one click from the Job Portal →</p>
                 </div>
               </div>
               <div className="flex items-center gap-2 border-t border-ink-900/5 px-4 py-3">
@@ -116,8 +121,8 @@ export default async function Home() {
               </div>
             </div>
             <div className="absolute -left-8 -top-8 hidden rounded-2xl bg-white px-4 py-3 text-ink-900 shadow-xl sm:block">
-              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-ink-900/50">Quotation received</p>
-              <p className="text-sm font-semibold">EduSuite ERP · ₹40/student</p>
+              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-ink-900/50">Powered by</p>
+              <p className="text-sm font-semibold">Google Gemini</p>
             </div>
           </div>
         </div>
@@ -268,9 +273,11 @@ export default async function Home() {
       <footer className="border-t border-ink-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <Logo />
-          <p className="text-sm text-ink-900/55">
-            © {new Date().getFullYear()} Principals Connect AI · Powered by Nilaa AI &amp; Go4Guru
-          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-900/55">
+            <Link href="/terms" className="hover:text-ink-900">Terms</Link>
+            <Link href="/privacy" className="hover:text-ink-900">Privacy</Link>
+            <span>© {new Date().getFullYear()} Principals Connect AI · Powered by Nilaa AI &amp; Go4Guru</span>
+          </div>
         </div>
       </footer>
     </main>

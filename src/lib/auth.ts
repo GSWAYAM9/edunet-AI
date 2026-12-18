@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
-import { dash } from "@better-auth/infra";
+import { dash, sendEmail } from "@better-auth/infra";
 import { pool } from "./db";
 
 const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -14,6 +14,21 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     autoSignIn: true,
+    resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
+    // Reset emails are sent through the Better Auth dashboard (needs BETTER_AUTH_API_KEY).
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail({
+        template: "reset-password",
+        to: user.email,
+        variables: {
+          resetLink: url,
+          userEmail: user.email,
+          userName: user.name,
+          appName: "Principals Connect AI",
+          expirationMinutes: "60",
+        },
+      });
+    },
   },
   socialProviders: googleEnabled
     ? {
@@ -23,6 +38,10 @@ export const auth = betterAuth({
         },
       }
     : {},
+  advanced: {
+    // Vercel puts the visitor's real IP in these headers (used for rate limiting and dashboard locations).
+    ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"] },
+  },
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,

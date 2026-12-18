@@ -41,7 +41,7 @@ async function Browse({ userId, sp }: { userId: string; sp: { q?: string; catego
           <option value="">All categories</option>{VENDOR_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
       </FilterBar>
-      {rows.length === 0 ? <Empty title="No vendors found" /> : (
+      {rows.length === 0 ? <Empty title={sp.q || sp.category ? "No vendors match" : "No vendors listed yet"} hint="Education vendors can list products from the “My listings & leads” tab." /> : (
         <div className="grid gap-4 md:grid-cols-2">
           {rows.map((v) => (
             <article key={v.id} className="card flex flex-col p-5">

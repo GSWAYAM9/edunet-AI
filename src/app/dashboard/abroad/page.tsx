@@ -14,7 +14,7 @@ export default async function AbroadPage({ searchParams }: { searchParams: Promi
   const where: string[] = [];
   if (sp.country) { params.push(sp.country); where.push(`country = $${params.length}`); }
   if (sp.q) { params.push(`%${sp.q}%`); where.push(`(name ILIKE $${params.length} OR programs ILIKE $${params.length})`); }
-  const unis = await query<{ id: number; name: string; country: string; programs: string; intake: string | null; tuition: string | null; ranking: string | null; description: string }>(
+  const unis = await query<{ id: number; name: string; country: string; programs: string; intake: string | null; tuition: string | null; ranking: string | null; description: string; link: string | null }>(
     `SELECT * FROM universities ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY name`, params);
   const countries = await query<{ country: string }>(`SELECT DISTINCT country FROM universities ORDER BY country`);
   const mine = await query<{ id: number; name: string; meta: Record<string, string>; status: string; created_at: string }>(
@@ -39,8 +39,8 @@ export default async function AbroadPage({ searchParams }: { searchParams: Promi
           <option value="">All countries</option>{countries.map((c) => <option key={c.country}>{c.country}</option>)}
         </select>
       </FilterBar>
-      <p className="mb-4 text-xs text-ink-900/50">Tuition figures are indicative — always confirm current fees with the university.</p>
-      {unis.length === 0 ? <Empty title="No universities found" /> : (
+      <p className="mb-4 text-xs text-ink-900/50">Always confirm current fees and deadlines on the university&apos;s official website.</p>
+      {unis.length === 0 ? <Empty title={sp.q || sp.country ? "No universities match" : "No universities listed yet"} hint="Universities appear here as soon as they are added." /> : (
         <div className="grid gap-4 md:grid-cols-2">
           {unis.map((un) => (
             <article key={un.id} className="card flex flex-col p-5">
@@ -49,6 +49,7 @@ export default async function AbroadPage({ searchParams }: { searchParams: Promi
               <p className="text-sm text-ink-900/60">{un.programs}</p>
               <p className="mt-2 text-sm text-ink-900/70">{un.description}</p>
               {un.tuition && <p className="mt-2 text-sm font-semibold">{un.tuition}</p>}
+              {un.link && <a href={un.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-semibold text-ink-700 hover:underline">Official website →</a>}
               <details className="mt-auto pt-4">
                 <summary className="btn-primary btn-sm w-fit cursor-pointer list-none">Request counselling</summary>
                 <form action={createEnquiry} className="mt-3 grid gap-2 sm:grid-cols-3">

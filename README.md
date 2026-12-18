@@ -25,11 +25,11 @@ A Nilaa AI × Go4Guru platform: LinkedIn + Education Marketplace + AI-powered Sc
 ```bash
 npm install
 cp .env.example .env.local      # fill in DATABASE_URL, BETTER_AUTH_SECRET, GEMINI_API_KEY
-npm run db:migrate              # creates Better Auth + app tables and loads sample data
+npm run db:migrate              # creates/updates all Better Auth + app tables
 npm run dev                     # http://localhost:3000
 ```
 
-`npm run db:migrate` is safe to run again; sample data is only loaded into an empty database.
+`npm run db:migrate` is safe to run again. The site starts empty: real listings come from members and the admin panel.
 
 ## Deploy to Vercel
 
@@ -39,11 +39,24 @@ npm run dev                     # http://localhost:3000
 3. Run `npm run db:migrate` once against the production `DATABASE_URL` (from your machine).
 4. For Google sign-in, add `https://YOUR-DOMAIN/api/auth/callback/google` as an authorised redirect URI.
 
+## Admin panel
+
+Put your email in `ADMIN_EMAILS` (comma-separated for several admins). Admins get an **Admin** link in the sidebar
+(`/dashboard/admin`) to:
+
+- publish exams/olympiads/scholarships, educational tours, training courses, universities and official events
+- follow up tour and study-abroad enquiries (with the member's contact details) and see exam registrations, course enrolments and RSVPs
+- remove any job, vendor listing, partnership post or network post (moderation)
+- see member counts and the member list
+
+Jobs, vendor listings, partnership opportunities, events and network posts are also created directly by members.
+
 ## Notes
 
-- Sample jobs, vendors, exams, tours, trainings, universities, partnerships and events in `db/seed.sql` are placeholders — replace them with real listings before launch.
 - Never commit `.env.local`; it is git-ignored.
 - AI requests are limited to 15 messages per user per minute (`src/app/api/ai/route.ts`).
+- Password-reset emails are sent through the Better Auth dashboard, so `BETTER_AUTH_API_KEY` must be set.
+- `/api/health` returns `{ ok, db }` publicly; signed-in admins also see which settings are configured.
 
 ## Project layout
 

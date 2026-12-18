@@ -15,7 +15,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const params: unknown[] = [u.id];
   let extra = "";
   if (sp.kind) { params.push(sp.kind); extra = ` AND e.kind = $2`; }
-  const events = await query<{ id: number; title: string; kind: string; starts_at: string; location: string; organizer: string; description: string; going: boolean; attendees: number }>(
+  const events = await query<{ id: number; title: string; kind: string; starts_at: string; location: string; organizer: string; description: string; link: string | null; going: boolean; attendees: number }>(
     `SELECT e.*, EXISTS (SELECT 1 FROM enrollments r WHERE r.user_id=$1 AND r.item_type='event' AND r.item_id=e.id) AS going,
             (SELECT count(*) FROM enrollments r WHERE r.item_type='event' AND r.item_id=e.id)::int AS attendees
      FROM events e WHERE e.starts_at >= now() - interval '1 day'${extra} ORDER BY e.starts_at`, params);
@@ -35,7 +35,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <FilterBar>
         <select name="kind" defaultValue={sp.kind ?? ""} className="input w-auto"><option value="">All events</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
       </FilterBar>
-      {events.length === 0 ? <Empty title="No upcoming events" /> : (
+      {events.length === 0 ? <Empty title="No upcoming events" hint="Host one with “Host an event”, or check back soon." /> : (
         <div className="space-y-4">
           {events.map((e) => {
             const d = new Date(e.starts_at);
@@ -49,6 +49,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                   <h3 className="mt-2 font-bold">{e.title}</h3>
                   <p className="text-sm text-ink-900/55">{e.organizer} · {fmtDateTime(e.starts_at)}</p>
                   <p className="mt-1 text-sm text-ink-900/70">{e.description}</p>
+                  {e.link && <a href={e.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-semibold text-ink-700 hover:underline">Official website →</a>}
                 </div>
                 <form action={toggleEnrollment}>
                   <input type="hidden" name="item_type" value="event" /><input type="hidden" name="item_id" value={e.id} />

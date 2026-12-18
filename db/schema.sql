@@ -230,3 +230,22 @@ CREATE TABLE IF NOT EXISTS ai_messages (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ai_messages_user_idx ON ai_messages (user_id, channel, created_at);
+
+-- ───────────── Production additions ─────────────
+-- Official website / registration link for admin-published listings.
+ALTER TABLE exams        ADD COLUMN IF NOT EXISTS link TEXT;
+ALTER TABLE tours        ADD COLUMN IF NOT EXISTS link TEXT;
+ALTER TABLE trainings    ADD COLUMN IF NOT EXISTS link TEXT;
+ALTER TABLE universities ADD COLUMN IF NOT EXISTS link TEXT;
+ALTER TABLE events       ADD COLUMN IF NOT EXISTS link TEXT;
+ALTER TABLE exams        ALTER COLUMN exam_date DROP NOT NULL;
+
+-- Status for enquiries handled by the platform team (tours, abroad counselling).
+CREATE INDEX IF NOT EXISTS enquiries_type_idx ON enquiries (item_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS enrollments_type_idx ON enrollments (item_type, item_id);
+
+-- One-off data tasks that have already run.
+CREATE TABLE IF NOT EXISTS app_meta (
+  key         TEXT PRIMARY KEY,
+  done_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);

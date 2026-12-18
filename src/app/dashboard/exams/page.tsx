@@ -16,7 +16,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   const g = Number(sp.grade);
   if (g >= 1 && g <= 12) { params.push(g); where.push(`grade_min <= $${params.length} AND grade_max >= $${params.length}`); }
   if (sp.category) { params.push(sp.category); where.push(`category = $${params.length}`); }
-  const exams = await query<{ id: number; title: string; category: string; grades: string; organizer: string; exam_date: string | null; fee: string | null; mode: string | null; description: string; registered: boolean }>(
+  const exams = await query<{ id: number; title: string; category: string; grades: string; organizer: string; exam_date: string | null; fee: string | null; mode: string | null; description: string; link: string | null; registered: boolean }>(
     `SELECT e.*, EXISTS (SELECT 1 FROM enrollments r WHERE r.user_id=$1 AND r.item_type='exam' AND r.item_id=e.id) AS registered
      FROM exams e ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY exam_date NULLS LAST`, params);
 
@@ -32,7 +32,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
           <option value="">All categories</option>{CATS.map((c) => <option key={c}>{c}</option>)}
         </select>
       </FilterBar>
-      {exams.length === 0 ? <Empty title="No exams match" /> : (
+      {exams.length === 0 ? <Empty title={sp.grade || sp.category ? "No exams match these filters" : "No exams listed yet"} hint="New exams, olympiads and scholarships appear here as soon as they are published." /> : (
         <div className="grid gap-4 md:grid-cols-2">
           {exams.map((e) => (
             <article key={e.id} className="card flex flex-col p-5">
@@ -40,6 +40,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
               <h3 className="mt-3 font-bold">{e.title}</h3>
               <p className="text-sm text-ink-900/55">{e.organizer}</p>
               <p className="mt-2 text-sm text-ink-900/70">{e.description}</p>
+              {e.link && <a href={e.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-semibold text-ink-700 hover:underline">Official website →</a>}
               <div className="mt-auto flex items-center justify-between gap-3 pt-4">
                 <p className="text-sm"><span className="font-semibold">{fmtDate(e.exam_date)}</span> · {e.fee ?? "—"}</p>
                 <form action={toggleEnrollment}>

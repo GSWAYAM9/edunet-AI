@@ -1,41 +1,44 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Deployment self-check. Shows only whether settings exist — never their values. */
+/**
+ * Health check. Public callers only get { ok, db }; signed-in admins also see
+ * which settings are present (never their values).
+ */
 export async function GET() {
-  const env = Object.fromEntries(
-    ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "GEMINI_API_KEY", "BETTER_AUTH_API_KEY"].map((k) => [
-      k,
-      Boolean(process.env[k]?.trim()),
-    ]),
-  );
-  const url = process.env.DATABASE_URL ?? "";
-  let dbHost = "";
-  try { dbHost = new URL(url).hostname; } catch { dbHost = url ? "unparseable URL" : ""; }
-
-  let db: Record<string, unknown> = { connected: false };
+  let db = false;
+  let tables = false;
+  let dbError: string | null = null;
   try {
     const { query } = await import("@/lib/db");
-    const rows = await query<{ table_name: string }>(
-      `SELECT table_name FROM information_schema.tables WHERE table_schema='public'
-       AND table_name IN ('user','session','account','verification','jobs','erp_students')`,
+    const rows = await query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('user','session','jobs','erp_students')`,
     );
-    const found = rows.map((r) => r.table_name);
-    db = { connected: true, authTables: ["user", "session", "account", "verification"].every((t) => found.includes(t)), appTables: found.includes("jobs") };
+    db = true;
+    tables = rows[0]?.n === 4;
   } catch (e) {
-    const err = e as { code?: string; message?: string };
-    db = { connected: false, code: err.code ?? null, error: (err.message ?? "").replace(/\/\/[^@]*@/g, "//***@").slice(0, 200) };
+    const err = e as { code?: string };
+    dbError = err.code ?? "error";
   }
 
-  let auth: Record<string, unknown> = {};
+  let admin = false;
   try {
-    const { auth: a } = await import("@/lib/auth");
-    auth = { loaded: true, baseURL: a.options.baseURL ?? null };
-  } catch (e) {
-    auth = { loaded: false, error: ((e as Error).message ?? "").slice(0, 200) };
+    const [{ auth }, { isAdminEmail }] = await Promise.all([import("@/lib/auth"), import("@/lib/admin")]);
+    const session = await auth.api.getSession({ headers: await headers() });
+    admin = isAdminEmail(session?.user.email);
+  } catch {
+    /* auth unavailable */
   }
 
-  return NextResponse.json({ env, dbHost, db, auth, node: process.version });
+  const body: Record<string, unknown> = { ok: db && tables, db: db ? (tables ? "ready" : "tables missing") : "unreachable" };
+  if (admin) {
+    body.dbError = dbError;
+    body.env = Object.fromEntries(
+      ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "GEMINI_API_KEY", "BETTER_AUTH_API_KEY", "ADMIN_EMAILS"].map((k) => [k, Boolean(process.env[k]?.trim())]),
+    );
+  }
+  return NextResponse.json(body, { status: body.ok ? 200 : 503 });
 }

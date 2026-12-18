@@ -6,7 +6,7 @@ import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { AuthShell, GoogleButton } from "@/components/AuthShell";
 import { signIn } from "@/lib/auth-client";
 
-export default function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
+export default function SignInForm({ googleEnabled, justReset = false }: { googleEnabled: boolean; justReset?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,6 +30,7 @@ export default function SignInForm({ googleEnabled }: { googleEnabled: boolean }
     <AuthShell>
       <h1 className="h-display text-3xl font-semibold">Welcome back</h1>
       <p className="mt-1.5 text-sm text-ink-900/60">Sign in to your school leadership network.</p>
+      {justReset && <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700">Password updated. Sign in with your new password.</p>}
 
       {googleEnabled && (
         <div className="mt-8 space-y-5">
@@ -50,9 +51,12 @@ export default function SignInForm({ googleEnabled }: { googleEnabled: boolean }
             {show ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </div>
-        <label className="flex items-center gap-2 text-sm text-ink-900/70">
-          <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Keep me signed in
-        </label>
+        <div className="flex items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-sm text-ink-900/70">
+            <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Keep me signed in
+          </label>
+          <Link href="/forgot-password" className="text-sm font-semibold text-ink-700 hover:underline">Forgot password?</Link>
+        </div>
         {error && <p className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
         <button className="btn-primary w-full py-3" disabled={loading}>
           {loading && <LoaderCircle size={16} className="animate-spin" />} Sign in

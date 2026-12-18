@@ -7,11 +7,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** Signed-in diagnostic: which Gemini models this key can use and whether the configured one answers. */
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 
-  const out: Record<string, unknown> = { model: GEMINI_MODEL, keySet: Boolean(process.env.GEMINI_API_KEY) };
+  const requested = new URL(req.url).searchParams.get("model");
+  const model = requested && /^[a-z0-9.\-]{3,60}$/.test(requested) ? requested : GEMINI_MODEL;
+  const out: Record<string, unknown> = { model, keySet: Boolean(process.env.GEMINI_API_KEY) };
   let ai;
   try {
     ai = gemini();
@@ -29,7 +31,7 @@ export async function GET() {
     }
     out.listMs = Date.now() - t0;
     out.availableModels = names;
-    out.configuredModelAvailable = names.includes(GEMINI_MODEL);
+    out.modelAvailable = names.includes(model);
   } catch (e) {
     out.listMs = Date.now() - t0;
     out.listError = String((e as Error).message ?? e).slice(0, 300);
@@ -38,7 +40,7 @@ export async function GET() {
   const t1 = Date.now();
   try {
     const res = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model,
       contents: "Reply with the single word: ready",
       config: { abortSignal: AbortSignal.timeout(25000) },
     });

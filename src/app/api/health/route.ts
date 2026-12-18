@@ -20,8 +20,9 @@ export async function GET() {
     db = true;
     tables = rows[0]?.n === 4;
   } catch (e) {
-    const err = e as { code?: string };
-    dbError = err.code ?? "error";
+    const err = e as { code?: string; message?: string };
+    // Error codes/short reasons are safe to show; they never contain credentials.
+    dbError = err.code ?? (err.message ?? "error").replace(/\/\/[^@]*@/g, "//***@").slice(0, 120);
   }
 
   let admin = false;
@@ -34,6 +35,7 @@ export async function GET() {
   }
 
   const body: Record<string, unknown> = { ok: db && tables, db: db ? (tables ? "ready" : "tables missing") : "unreachable" };
+  if (dbError) body.reason = dbError;
   if (admin) {
     body.dbError = dbError;
     body.env = Object.fromEntries(

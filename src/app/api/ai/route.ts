@@ -91,8 +91,16 @@ export async function POST(req: Request) {
         : { systemInstruction: teacherPrompt(teacher) };
 
     let reply = "";
+    // Stay inside Vercel's 60s function limit: one overall deadline for all rounds.
+    const deadline = Date.now() + 50_000;
     for (let round = 0; round < 6; round++) {
-      const res = await ai.models.generateContent({ model: GEMINI_MODEL, contents, config });
+      const remaining = deadline - Date.now();
+      if (remaining < 3_000) throw Object.assign(new Error("AI_TIMEOUT"), { name: "TimeoutError" });
+      const res = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents,
+        config: { ...config, abortSignal: AbortSignal.timeout(remaining) },
+      });
       const calls = res.functionCalls ?? [];
       if (!calls.length) {
         reply = res.text ?? "";
@@ -122,7 +130,10 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("Gemini error", err);
     const msg = (err as Error).message || "";
-    const friendly = /API key|API_KEY|permission/i.test(msg)
+    const timedOut = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError" || /AI_TIMEOUT|aborted/i.test(msg);
+    const friendly = timedOut
+      ? "The AI took too long to respond. Please try again, or ask a shorter question."
+      : /API key|API_KEY|permission/i.test(msg)
       ? "The Gemini API key is missing or invalid. Check GEMINI_API_KEY."
       : /not found|model/i.test(msg)
         ? `The Gemini model "${GEMINI_MODEL}" is unavailable. Set GEMINI_MODEL to a model your key can use.`

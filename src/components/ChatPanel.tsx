@@ -7,6 +7,10 @@ import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import { LoaderCircle, Mic, MicOff, RotateCcw, Send, Sparkles } from "lucide-react";
 
+/** The model occasionally emits HTML; strip tags so they never show as raw text (raw HTML is not rendered, for safety). */
+const cleanReply = (t: string) =>
+  t.replace(/<\/?(details|summary|b|strong|i|em|u|br|div|span|p)\b[^>]*>/gi, (tag) => (/^<\/?(b|strong)\b/i.test(tag) ? "**" : /^<br/i.test(tag) ? "\n" : ""));
+
 type Msg = { role: "user" | "model"; content: string; tools?: string[] };
 
 type SpeechRec = {
@@ -132,7 +136,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
                         {m.tools.map((t) => <span key={t} className="chip">🔎 {TOOL_LABELS[t] ?? t}</span>)}
                       </div>
                     )}
-                    <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{m.content}</ReactMarkdown></div>
+                    <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{cleanReply(m.content)}</ReactMarkdown></div>
                   </div>
                 </div>
               ),

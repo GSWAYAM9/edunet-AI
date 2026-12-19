@@ -105,7 +105,7 @@ const TITLE_QUERIES: Record<string, Record<JobCategory, string[]>> = {
 
 // Titles that look like a match but are a different job.
 const EXCLUDE: Record<JobCategory, RegExp> = {
-  principal: /assistant|deputy|depute|vice|expert|specialist|domain|associate|adjoint|stellvertret|personal assistant|\bpa to\b|clerk|partnership|nautical|engineer|developer|consultant|analyst|scientist|architect|software|\bdata\b|product|investigator|accountant|financ|commercial|sales|marketing|recruit/,
+  principal: /assistant|deputy|depute|vice|expert|specialist|domain|examiner|moderator|principal teacher|principal lecturer|associate|adjoint|stellvertret|personal assistant|\bpa to\b|clerk|partnership|nautical|engineer|developer|consultant|analyst|scientist|architect|software|\bdata\b|product|investigator|accountant|financ|commercial|sales|marketing|recruit/,
   "vice-principal": /executive assistant|assistant to|personal assistant|\bpa to\b|clerk|engineer|developer|software|sales|recruit/,
   teacher: /recruit|sales|marketing|engineer|developer|manager(?! .*school)/,
   administrative: /teacher|lehrer|enseignant|professeur|engineer|developer|sales/,

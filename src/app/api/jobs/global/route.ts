@@ -33,10 +33,13 @@ export async function GET(req: Request) {
   if ((used?.n ?? 0) >= PER_HOUR) {
     return NextResponse.json({ error: "You've run a lot of worldwide searches this hour. Please try again later." }, { status: 429 });
   }
-  await query(`INSERT INTO ai_messages (user_id, channel, role, content) VALUES ($1,'jobs','user',$2)`, [session.user.id, JSON.stringify(parsed.data)]);
-
   try {
-    return NextResponse.json(await searchGlobalJobs(parsed.data));
+    const result = await searchGlobalJobs(parsed.data);
+    // Only fresh look-ups count towards the hourly limit; saved results are free.
+    if (!result.cached) {
+      await query(`INSERT INTO ai_messages (user_id, channel, role, content) VALUES ($1,'jobs','user',$2)`, [session.user.id, JSON.stringify(parsed.data)]);
+    }
+    return NextResponse.json(result);
   } catch (err) {
     const status = (err as { status?: number }).status;
     console.error("Global job search failed", status, (err as Error).message);

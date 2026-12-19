@@ -89,8 +89,30 @@ const TITLES: Record<string, Record<JobCategory, string[]>> = {
     teacher: ["professor", "professora", "docente", "educador"], administrative: ["secretário", "secretária", "administrativo", "assistente"],
   },
 };
+// Exact job titles searched in Adzuna's title field (up to 3 per search), per language / country.
+const TITLE_QUERIES: Record<string, Record<JobCategory, string[]>> = {
+  en: { principal: ["principal", "head of school", "headmaster"], "vice-principal": ["vice principal", "assistant principal", "deputy principal"], teacher: ["teacher"], administrative: ["school administrator", "school office", "school business manager"] },
+  gb: { principal: ["headteacher", "head teacher", "principal"], "vice-principal": ["deputy headteacher", "assistant headteacher", "vice principal"], teacher: ["teacher"], administrative: ["school administrator", "school business manager", "school office"] },
+  us: { principal: ["principal", "head of school", "superintendent"], "vice-principal": ["assistant principal", "vice principal", "dean of students"], teacher: ["teacher"], administrative: ["school secretary", "school administrative", "registrar"] },
+  fr: { principal: ["directeur d'école", "chef d'établissement", "proviseur"], "vice-principal": ["proviseur adjoint", "principal adjoint", "directeur adjoint"], teacher: ["professeur", "enseignant"], administrative: ["secrétaire scolaire", "secrétaire d'établissement", "gestionnaire"] },
+  de: { principal: ["schulleiter", "schulleitung", "rektor"], "vice-principal": ["stellvertretende schulleitung", "konrektor", "stellvertretender schulleiter"], teacher: ["lehrer", "lehrkraft"], administrative: ["schulsekretär", "schulverwaltung", "sekretariat schule"] },
+  nl: { principal: ["directeur basisschool", "schoolleider", "rector"], "vice-principal": ["adjunct-directeur", "conrector", "teamleider onderwijs"], teacher: ["docent", "leerkracht"], administrative: ["administratief medewerker onderwijs", "officemanager school"] },
+  it: { principal: ["dirigente scolastico", "preside", "direttore didattico"], "vice-principal": ["vicepreside", "collaboratore del dirigente"], teacher: ["insegnante", "docente"], administrative: ["segreteria scolastica", "assistente amministrativo"] },
+  es: { principal: ["director de colegio", "director escolar", "director académico"], "vice-principal": ["subdirector", "jefe de estudios"], teacher: ["profesor", "maestro"], administrative: ["administrativo colegio", "secretaria colegio"] },
+  pl: { principal: ["dyrektor szkoły", "dyrektor przedszkola"], "vice-principal": ["wicedyrektor"], teacher: ["nauczyciel"], administrative: ["sekretarz szkoły", "sekretarka szkoła"] },
+  pt: { principal: ["diretor escolar", "diretor de escola", "diretora escolar"], "vice-principal": ["vice-diretor", "coordenador pedagógico"], teacher: ["professor"], administrative: ["secretário escolar", "auxiliar administrativo escola"] },
+};
+
+// Titles that look like a match but are a different job.
+const EXCLUDE: Record<JobCategory, RegExp> = {
+  principal: /assistant|deputy|vice|associate|adjoint|stellvertret|personal assistant|\bpa to\b|clerk|partnership|nautical|engineer|developer|consultant|analyst|scientist|architect|software|\bdata\b|product|investigator|accountant|financ|commercial|sales|marketing|recruit/,
+  "vice-principal": /personal assistant|\bpa to\b|clerk|engineer|developer|software|sales|recruit/,
+  teacher: /recruit|sales|marketing|engineer|developer|manager(?! .*school)/,
+  administrative: /teacher|lehrer|enseignant|professeur|engineer|developer|sales/,
+};
+
 // Words that show an administrative job is at a school, not anywhere else.
-const SCHOOL_WORDS = ["school", "academy", "college", "education", "pupil", "student", "école", "collège", "lycée", "schule", "gymnasium", "school", "scuola", "colegio", "escuela", "szkoła", "escola", "university"];
+const SCHOOL_WORDS = ["school", "academy", "college", "education", "pupil", "student", "district", "isd", "usd", "école", "ecole", "collège", "lycée", "établissement", "schule", "gymnasium", "grundschule", "scuola", "istituto", "colegio", "escuela", "szkoła", "przedszkol", "escola", "university", "vidyalaya", "cbse", "icse"];
 
 const norm = (t: string) => t.toLowerCase().normalize("NFC");
 function titleMatches(title: string, cat: JobCategory, lang: string) {
@@ -98,9 +120,7 @@ function titleMatches(title: string, cat: JobCategory, lang: string) {
   const words = [...(TITLES[lang]?.[cat] ?? []), ...(lang === "en" ? [] : TITLES.en[cat])];
   if (!words.some((w) => t.includes(norm(w)))) return false;
   // "Principal" is also a seniority level in tech/finance; teacher roles exclude coaches for sport clubs etc.
-  if (cat === "principal" && lang === "en" && /\b(engineer|developer|consultant|analyst|scientist|architect|designer|software|data|product|investigator|accountant|manager,? (it|finance))\b/.test(t)) return false;
-  if (cat === "principal" && t.includes("vice")) return false;
-  return true;
+  return !EXCLUDE[cat].test(t);
 }
 
 const ROLE_LABEL: Record<JobCategory, string> = {
@@ -132,7 +152,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   };
   const useAdzuna = isAdzunaConfigured() && Boolean(ADZUNA[params.country]);
   const provider: GlobalSearch["provider"] = useAdzuna ? "adzuna" : "web";
-  const key = createHash("sha256").update(JSON.stringify({ v: 2, provider, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 3, provider, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -143,7 +163,13 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
 
   let result: GlobalSearch = useAdzuna ? await fromAdzuna(params) : await fromWeb(params);
   // Adzuna sometimes has nothing for niche searches; fall back to the web.
-  if (useAdzuna && result.jobs.length === 0) result = await fromWeb(params);
+  if (useAdzuna && result.jobs.length === 0) {
+    try {
+      result = await fromWeb(params);
+    } catch {
+      result = { provider: "adzuna", jobs: [], note: "No open vacancies match this search right now. Try a broader keyword, another city, or no city." };
+    }
+  }
 
   if (result.jobs.length) {
     await query(
@@ -158,31 +184,40 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
 async function fromAdzuna(p: Required<GlobalParams>): Promise<GlobalSearch> {
   const meta = ADZUNA[p.country];
   const lang = meta.lang ?? "en";
-  const titleWords = TITLES[lang][p.category];
   const money = (n: unknown) => (typeof n === "number" && n > 0 ? `${meta.currency}${Math.round(n).toLocaleString("en-US")}` : null);
 
-  const call = async (withCategory: boolean) => {
+  const queries = (TITLE_QUERIES[meta.cc] ?? TITLE_QUERIES[lang] ?? TITLE_QUERIES.en)[p.category];
+  const call = async (titleOnly: string) => {
     const url = new URL(`https://api.adzuna.com/v1/api/jobs/${meta.cc}/search/${p.page}`);
     const q: Record<string, string> = {
       app_id: process.env.ADZUNA_APP_ID!,
       app_key: process.env.ADZUNA_APP_KEY!,
-      results_per_page: "50",
-      // Any of the local job-title words (Adzuna matches single words for what_or).
-      what_or: [...new Set(titleWords.flatMap((w) => w.split(/\s+/)).filter((w) => w.length > 2))].join(" "),
+      results_per_page: "30",
+      title_only: titleOnly,
       sort_by: "date",
       "content-type": "application/json",
     };
     if (p.keywords) q.what = p.keywords;
     if (p.city) q.where = p.city;
-    if (withCategory && p.category !== "administrative") q.category = "teaching-jobs";
     url.search = new URLSearchParams(q).toString();
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: "no-store" });
     if (!res.ok) throw Object.assign(new Error(`Adzuna error ${res.status}`), { status: res.status });
     return ((await res.json()) as { results?: Record<string, unknown>[] }).results ?? [];
   };
 
-  let raw = await call(true);
-  if (!raw.length && p.category !== "administrative") raw = await call(false);
+  // One search per job title, run together, then merged (newest first, duplicates removed).
+  const batches = await Promise.allSettled(queries.slice(0, 3).map(call));
+  if (batches.every((b) => b.status === "rejected")) throw (batches[0] as PromiseRejectedResult).reason;
+  const seen = new Set<string>();
+  const raw = batches
+    .flatMap((b) => (b.status === "fulfilled" ? b.value : []))
+    .filter((r) => {
+      const k = String(r.redirect_url ?? r.id);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .sort((a, b) => String(b.created ?? "").localeCompare(String(a.created ?? "")));
 
   const jobs: GlobalJob[] = raw
     .map((r) => {
@@ -202,10 +237,9 @@ async function fromAdzuna(p: Required<GlobalParams>): Promise<GlobalSearch> {
     })
     .filter((j) => j.title && j.url.startsWith("http") && titleMatches(j.title, p.category, lang))
     .filter((j) => {
-      // Administrative roles must be at a school; teaching roles must be in education.
+      // Must be an education job: Adzuna's teaching category, or school words in the advert.
       const text = norm(`${j.title} ${j.employer ?? ""} ${j.summary ?? ""}`);
-      if (p.category === "administrative") return SCHOOL_WORDS.some((w) => text.includes(w));
-      return j.category === "teaching-jobs" || SCHOOL_WORDS.some((w) => text.includes(w));
+      return (p.category !== "administrative" && j.category === "teaching-jobs") || SCHOOL_WORDS.some((w) => text.includes(w));
     })
     .slice(0, 20)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

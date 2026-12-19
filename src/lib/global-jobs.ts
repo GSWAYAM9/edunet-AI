@@ -53,7 +53,7 @@ const ADZUNA: Record<string, { cc: string; currency: string; lang?: "fr" | "de" 
 const TITLES: Record<string, Record<JobCategory, string[]>> = {
   en: {
     principal: ["principal", "headteacher", "head teacher", "head of school", "headmaster", "headmistress", "school director", "head of primary", "head of secondary", "superintendent"],
-    "vice-principal": ["vice principal", "vice-principal", "assistant principal", "deputy head", "deputy principal", "assistant head", "deputy headteacher", "associate principal"],
+    "vice-principal": ["vice principal", "vice-principal", "assistant principal", "deputy head", "depute head", "deputy principal", "assistant head", "deputy headteacher", "associate principal"],
     teacher: ["teacher", "educator", "lecturer", "instructor", "tutor", "pgt", "tgt", "prt"],
     administrative: ["administrator", "administrative", "admin", "office manager", "business manager", "bursar", "registrar", "admissions", "receptionist", "secretary", "operations manager", "finance officer", "hr officer", "clerk"],
   },
@@ -105,8 +105,8 @@ const TITLE_QUERIES: Record<string, Record<JobCategory, string[]>> = {
 
 // Titles that look like a match but are a different job.
 const EXCLUDE: Record<JobCategory, RegExp> = {
-  principal: /assistant|deputy|vice|associate|adjoint|stellvertret|personal assistant|\bpa to\b|clerk|partnership|nautical|engineer|developer|consultant|analyst|scientist|architect|software|\bdata\b|product|investigator|accountant|financ|commercial|sales|marketing|recruit/,
-  "vice-principal": /personal assistant|\bpa to\b|clerk|engineer|developer|software|sales|recruit/,
+  principal: /assistant|deputy|depute|vice|expert|specialist|domain|associate|adjoint|stellvertret|personal assistant|\bpa to\b|clerk|partnership|nautical|engineer|developer|consultant|analyst|scientist|architect|software|\bdata\b|product|investigator|accountant|financ|commercial|sales|marketing|recruit/,
+  "vice-principal": /executive assistant|assistant to|personal assistant|\bpa to\b|clerk|engineer|developer|software|sales|recruit/,
   teacher: /recruit|sales|marketing|engineer|developer|manager(?! .*school)/,
   administrative: /teacher|lehrer|enseignant|professeur|engineer|developer|sales/,
 };
@@ -152,7 +152,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   };
   const useAdzuna = isAdzunaConfigured() && Boolean(ADZUNA[params.country]);
   const provider: GlobalSearch["provider"] = useAdzuna ? "adzuna" : "web";
-  const key = createHash("sha256").update(JSON.stringify({ v: 3, provider, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 4, provider, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -187,7 +187,7 @@ async function fromAdzuna(p: Required<GlobalParams>): Promise<GlobalSearch> {
   const money = (n: unknown) => (typeof n === "number" && n > 0 ? `${meta.currency}${Math.round(n).toLocaleString("en-US")}` : null);
 
   const queries = (TITLE_QUERIES[meta.cc] ?? TITLE_QUERIES[lang] ?? TITLE_QUERIES.en)[p.category];
-  const call = async (titleOnly: string) => {
+  const call = async (titleOnly: string, education: boolean) => {
     const url = new URL(`https://api.adzuna.com/v1/api/jobs/${meta.cc}/search/${p.page}`);
     const q: Record<string, string> = {
       app_id: process.env.ADZUNA_APP_ID!,
@@ -199,6 +199,7 @@ async function fromAdzuna(p: Required<GlobalParams>): Promise<GlobalSearch> {
     };
     if (p.keywords) q.what = p.keywords;
     if (p.city) q.where = p.city;
+    if (education) q.category = "teaching-jobs";
     url.search = new URLSearchParams(q).toString();
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: "no-store" });
     if (!res.ok) throw Object.assign(new Error(`Adzuna error ${res.status}`), { status: res.status });
@@ -206,13 +207,18 @@ async function fromAdzuna(p: Required<GlobalParams>): Promise<GlobalSearch> {
   };
 
   // One search per job title, run together, then merged (newest first, duplicates removed).
-  const batches = await Promise.allSettled(queries.slice(0, 3).map(call));
+  const run = (education: boolean) => Promise.allSettled(queries.slice(0, 3).map((t) => call(t, education)));
+  let batches = await run(p.category !== "administrative");
+  const total = batches.reduce((n, b) => n + (b.status === "fulfilled" ? b.value.length : 0), 0);
+  if (total < 5 && p.category !== "administrative") batches = await run(false); // country without that category
   if (batches.every((b) => b.status === "rejected")) throw (batches[0] as PromiseRejectedResult).reason;
   const seen = new Set<string>();
   const raw = batches
     .flatMap((b) => (b.status === "fulfilled" ? b.value : []))
     .filter((r) => {
-      const k = String(r.redirect_url ?? r.id);
+      const company = (r.company as { display_name?: string } | undefined)?.display_name ?? "";
+      const place = (r.location as { display_name?: string } | undefined)?.display_name ?? "";
+      const k = norm(`${clean(r.title)}|${company}|${place}`);
       if (seen.has(k)) return false;
       seen.add(k);
       return true;

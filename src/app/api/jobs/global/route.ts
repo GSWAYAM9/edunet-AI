@@ -40,7 +40,12 @@ export async function GET(req: Request) {
   } catch (err) {
     const status = (err as { status?: number }).status;
     console.error("Global job search failed", status, (err as Error).message);
-    const msg = status === 429 ? "Live search is busy right now. Please try again in a minute." : "Live job search is temporarily unavailable. Please try again.";
+    const quota = status === 429 && /quota|billing/i.test((err as Error).message ?? "");
+    const msg = quota
+      ? "Live worldwide search isn't switched on for this country yet. Please check back soon."
+      : status === 429
+        ? "Live search is busy right now. Please try again in a minute."
+        : "Live job search is temporarily unavailable. Please try again.";
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }

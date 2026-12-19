@@ -249,3 +249,10 @@ CREATE TABLE IF NOT EXISTS app_meta (
   key         TEXT PRIMARY KEY,
   done_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Cache of live external job searches (Adzuna / Google Search), kept for a few hours.
+CREATE TABLE IF NOT EXISTS ext_job_cache (
+  key         TEXT PRIMARY KEY,
+  data        JSONB NOT NULL,
+  fetched_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

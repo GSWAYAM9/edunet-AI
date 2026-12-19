@@ -6,6 +6,8 @@ import { COUNTRIES } from "@/lib/countries";
 import { Empty, Field, FilterBar, FormPanel, PageHeader, Tabs, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { applyJob, postJob, setApplicationStatus } from "../actions";
+import { WorldwideJobs } from "./WorldwideJobs";
+import { GLOBAL_COUNTRIES } from "@/lib/global-jobs";
 
 export const metadata = { title: "Global Job Portal – Principals Connect AI" };
 
@@ -17,14 +19,15 @@ type SP = Promise<{ tab?: string; q?: string; category?: string; country?: strin
 
 export default async function JobsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const tab = ["browse", "applied", "posted"].includes(sp.tab ?? "") ? sp.tab! : "browse";
+  const tab = ["browse", "worldwide", "applied", "posted"].includes(sp.tab ?? "") ? sp.tab! : "browse";
   const u = await requireUser();
   return (
     <>
       <PageHeader icon={Briefcase} accent="bg-indigo-500" title="Global Job Portal"
         subtitle="Principal, vice-principal, teacher and administrative vacancies worldwide." />
-      <Tabs base="/dashboard/jobs" current={tab} tabs={[{ id: "browse", label: "Browse vacancies" }, { id: "applied", label: "My applications" }, { id: "posted", label: "Posted by me" }]} />
+      <Tabs base="/dashboard/jobs" current={tab} tabs={[{ id: "browse", label: "On this network" }, { id: "worldwide", label: "Worldwide (live)" }, { id: "applied", label: "My applications" }, { id: "posted", label: "Posted by me" }]} />
       {tab === "browse" && <Browse userId={u.id} sp={sp} org={u.organization ?? ""} country={u.country ?? ""} city={u.city ?? ""} />}
+      {tab === "worldwide" && <WorldwideJobs countries={GLOBAL_COUNTRIES} defaultCountry={u.country ?? ""} />}
       {tab === "applied" && <Applied userId={u.id} />}
       {tab === "posted" && <Posted userId={u.id} />}
     </>

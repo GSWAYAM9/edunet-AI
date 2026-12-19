@@ -2,6 +2,7 @@ import "server-only";
 import type { FunctionDeclaration } from "@google/genai";
 import { query } from "./db";
 import { todayISO } from "@/lib/time";
+import { GLOBAL_COUNTRIES, searchGlobalJobs, type JobCategory } from "./global-jobs";
 
 /**
  * Tools the AI Assistant can call to match a principal's request against
@@ -76,6 +77,17 @@ export const toolDeclarations: FunctionDeclaration[] = [
       city: t("City e.g. Dubai"),
       board: t("Board e.g. CBSE, IB"),
       accommodation: { type: "boolean", description: "Only jobs that include accommodation" },
+    }),
+  },
+  {
+    name: "search_global_jobs",
+    description:
+      "Search LIVE vacancies at schools worldwide from job sites and school websites (outside this platform). Use together with search_jobs for any job/vacancy request. Results include an apply link.",
+    parametersJsonSchema: S({
+      category: t("principal | vice-principal | teacher | administrative"),
+      country: t(`Country name, one of: ${GLOBAL_COUNTRIES.join(", ")}`),
+      city: t("City (optional)"),
+      keywords: t("Subject or other keywords, e.g. Mathematics, IB, CBSE (optional)"),
     }),
   },
   {
@@ -156,6 +168,18 @@ export async function runTool(name: string, args: Args, userId: string): Promise
          FROM jobs ${w} ORDER BY created_at DESC LIMIT 10`,
         w.params,
       );
+    }
+    case "search_global_jobs": {
+      const cat = str(args.category) as JobCategory | null;
+      const c = country(args.country);
+      if (!c || !GLOBAL_COUNTRIES.includes(c)) return { error: `Country must be one of: ${GLOBAL_COUNTRIES.join(", ")}` };
+      const r = await searchGlobalJobs({
+        category: cat && ["principal", "vice-principal", "teacher", "administrative"].includes(cat) ? cat : "teacher",
+        country: c,
+        city: str(args.city) ?? undefined,
+        keywords: str(args.keywords) ?? undefined,
+      });
+      return { source: r.provider === "adzuna" ? "Adzuna job search" : "Google Search", vacancies: r.jobs.slice(0, 10) };
     }
     case "search_vendors": {
       w.ilike("category", str(args.category));

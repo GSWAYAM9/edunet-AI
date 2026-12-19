@@ -136,7 +136,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
                         {m.tools.map((t) => <span key={t} className="chip">🔎 {TOOL_LABELS[t] ?? t}</span>)}
                       </div>
                     )}
-                    <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{cleanReply(m.content)}</ReactMarkdown></div>
+                    <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-ink-700 underline">{children}</a> }}>{cleanReply(m.content)}</ReactMarkdown></div>
                   </div>
                 </div>
               ),

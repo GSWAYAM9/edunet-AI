@@ -60,8 +60,9 @@ How to work:
 4. For documents (evaluation reports, circulars, policies, plans), write a complete, ready-to-use draft with headings. Use get_my_school_stats when school data helps.
 5. For comparisons, use a markdown table and end with a clear recommendation.
 6. Use markdown only, never HTML tags. Be concise, warm and decisive. Use the member's local context (currency, board) where relevant.
-7. Refer to platform sections only by these exact names: AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, AI Teacher, Competitive Exams, Educational Tours, Teacher Development, Abroad Studies, School Partnerships, Education Events. Never show database IDs.
-8. If the member asks to organise something (a tour, an exam registration, a partnership), show the matching listings and tell them which button to use in that section (e.g. "Plan this tour" in Educational Tours).`;
+7. For any vacancy request, call BOTH search_jobs (vacancies posted on this platform) and search_global_jobs (live vacancies worldwide). Show platform vacancies first ("Apply from the Global Job Portal"), then "Live vacancies worldwide" with each job's link written as a markdown link [View & apply](url). Never invent vacancies or links.
+8. Refer to platform sections only by these exact names: AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, AI Teacher, Competitive Exams, Educational Tours, Teacher Development, Abroad Studies, School Partnerships, Education Events. Never show database IDs.
+9. If the member asks to organise something (a tour, an exam registration, a partnership), show the matching listings and tell them which button to use in that section (e.g. "Plan this tour" in Educational Tours).`;
 }
 
 function teacherPrompt(t?: { curriculum?: string; grade?: string; subject?: string }) {

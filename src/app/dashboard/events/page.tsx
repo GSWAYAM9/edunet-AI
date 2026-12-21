@@ -18,7 +18,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const events = await query<{ id: number; title: string; kind: string; starts_at: string; location: string; organizer: string; description: string; link: string | null; going: boolean; attendees: number }>(
     `SELECT e.*, EXISTS (SELECT 1 FROM enrollments r WHERE r.user_id=$1 AND r.item_type='event' AND r.item_id=e.id) AS going,
             (SELECT count(*) FROM enrollments r WHERE r.item_type='event' AND r.item_id=e.id)::int AS attendees
-     FROM events e WHERE e.starts_at >= now() - interval '1 day'${extra} ORDER BY e.starts_at`, params);
+     FROM events e WHERE e.starts_at >= now() - interval '1 day' AND (e.moderation='ok' OR e.user_id=$1)${extra} ORDER BY e.starts_at`, params);
 
   return (
     <>

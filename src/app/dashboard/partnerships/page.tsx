@@ -13,7 +13,7 @@ export default async function PartnershipsPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const u = await requireUser();
   const params: unknown[] = [u.id];
-  const where: string[] = [];
+  const where: string[] = ["(p.moderation='ok' OR p.user_id=$1)"];
   if (sp.kind) { params.push(sp.kind); where.push(`p.kind = $${params.length}`); }
   if (sp.country) { params.push(`%${sp.country}%`); where.push(`p.country ILIKE $${params.length}`); }
   const rows = await query<{ id: number; school_name: string; country: string; kind: string; grades: string | null; description: string; created_at: string; mine: boolean; interested: boolean }>(

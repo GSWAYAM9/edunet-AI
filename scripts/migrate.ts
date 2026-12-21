@@ -45,7 +45,8 @@ async function main() {
   }
 
   console.log("→ App tables…");
-  await pool.query(readFileSync(join(process.cwd(), "db/schema.sql"), "utf8"));
+  const { SCHEMA_SQL } = await import("../src/lib/schema-sql");
+  await pool.query(SCHEMA_SQL);
 
   const done = await pool.query(`SELECT 1 FROM app_meta WHERE key='sample_data_removed'`);
   if (!done.rowCount) {

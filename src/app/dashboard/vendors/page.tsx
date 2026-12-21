@@ -1,24 +1,37 @@
-import { Star, Store } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, Gift, Star, Store, Tag } from "lucide-react";
 import { query } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { VENDOR_CATEGORIES } from "@/lib/modules";
 import { Empty, Field, FilterBar, FormPanel, PageHeader, Tabs, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { addListing, createEnquiry } from "../actions";
+import { addListing, claimFreeItem, createEnquiry, deleteListing } from "../actions";
 
 export const metadata = { title: "Vendor Marketplace – Principals Connect AI" };
 type SP = Promise<{ tab?: string; q?: string; category?: string }>;
 
 export default async function VendorsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const tab = ["browse", "quotes", "mine"].includes(sp.tab ?? "") ? sp.tab! : "browse";
+  const tab = ["browse", "offers", "free", "quotes", "mine"].includes(sp.tab ?? "") ? sp.tab! : "browse";
   const u = await requireUser();
+  const isVendor = u.role === "vendor";
   return (
     <>
       <PageHeader icon={Store} accent="bg-emerald-500" title="Vendor Marketplace"
         subtitle="Educational products, software and services. Request quotations directly from vendors." />
-      <Tabs base="/dashboard/vendors" current={tab} tabs={[{ id: "browse", label: "Browse" }, { id: "quotes", label: "My quotation requests" }, { id: "mine", label: "My listings & leads" }]} />
+      {!isVendor && (
+        <p className="mb-5 rounded-2xl bg-emerald-50 px-5 py-3 text-sm text-emerald-900">
+          ✨ Need something specific? <Link href="/dashboard/requirements" className="font-semibold underline">Post a requirement</Link> and the Vendor Matching AI sends it to the right suppliers, who reply with quotations.
+        </p>
+      )}
+      <Tabs base="/dashboard/vendors" current={tab} tabs={[
+        { id: "browse", label: "Browse" }, { id: "offers", label: "Offers" }, { id: "free", label: "Free items" },
+        ...(isVendor ? [] : [{ id: "quotes", label: "My quotation requests" }]),
+        { id: "mine", label: isVendor ? "My products & leads" : "My listings & leads" },
+      ]} />
       {tab === "browse" && <Browse userId={u.id} sp={sp} />}
+      {tab === "offers" && <Offers />}
+      {tab === "free" && <Free userId={u.id} />}
       {tab === "quotes" && <Quotes userId={u.id} />}
       {tab === "mine" && <Mine userId={u.id} org={u.organization ?? ""} country={u.country ?? ""} />}
     </>
@@ -27,7 +40,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: SP }
 
 async function Browse({ userId, sp }: { userId: string; sp: { q?: string; category?: string } }) {
   const params: unknown[] = [userId];
-  const where: string[] = [];
+  const where: string[] = ["(v.moderation='ok' OR v.user_id=$1)"];
   if (sp.q) { params.push(`%${sp.q}%`); const p = `$${params.length}`; where.push(`(v.company ILIKE ${p} OR v.title ILIKE ${p} OR v.description ILIKE ${p})`); }
   if (sp.category) { params.push(sp.category); where.push(`v.category = $${params.length}`); }
   const rows = await query<{ id: number; company: string; category: string; title: string; description: string; price_range: string | null; country: string | null; rating: string | null; requested: boolean; mine: boolean }>(
@@ -104,7 +117,7 @@ async function Mine({ userId, org, country }: { userId: string; org: string; cou
     `SELECT e.id, e.details, e.meta, e.created_at, v.title, u.name, u.email, u.organization, u.city FROM enquiries e
      JOIN vendor_listings v ON v.id=e.item_id JOIN "user" u ON u.id=e.user_id
      WHERE e.item_type='quote' AND v.user_id=$1 ORDER BY e.created_at DESC`, [userId]);
-  const listings = await query<{ id: number; title: string; category: string }>(`SELECT id, title, category FROM vendor_listings WHERE user_id=$1 ORDER BY created_at DESC`, [userId]);
+  const listings = await query<{ id: number; title: string; category: string; moderation: string }>(`SELECT id, title, category, moderation FROM vendor_listings WHERE user_id=$1 ORDER BY created_at DESC`, [userId]);
   return (
     <>
       <FormPanel title="＋ List a product or service" action={addListing} submit="Publish listing" open={listings.length === 0}>
@@ -116,7 +129,17 @@ async function Mine({ userId, org, country }: { userId: string; org: string; cou
         <Field label="Description *" full><textarea name="description" required className="input min-h-24" /></Field>
       </FormPanel>
       <h2 className="mb-3 font-bold">Your listings ({listings.length})</h2>
-      {listings.length > 0 && <div className="mb-8 flex flex-wrap gap-2">{listings.map((l) => <span key={l.id} className="chip">{l.title} · {l.category}</span>)}</div>}
+      {listings.length > 0 && (
+        <div className="card mb-8 divide-y divide-ink-900/5">
+          {listings.map((l) => (
+            <div key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+              <p className="min-w-0 flex-1 text-sm font-semibold">{l.title} <span className="font-normal text-ink-900/55">· {l.category}</span></p>
+              {l.moderation !== "ok" && <span className="chip bg-amber-50 text-amber-800">Under review</span>}
+              <form action={deleteListing}><input type="hidden" name="id" value={l.id} /><SubmitButton className="btn-ghost btn-sm">Remove</SubmitButton></form>
+            </div>
+          ))}
+        </div>
+      )}
       <h2 className="mb-3 font-bold">Quotation requests received ({leads.length})</h2>
       {leads.length === 0 ? <Empty title="No leads yet" hint="Schools that request a quotation on your listings will appear here." /> : (
         <div className="card divide-y divide-ink-900/5">
@@ -131,5 +154,63 @@ async function Mine({ userId, org, country }: { userId: string; org: string; cou
         </div>
       )}
     </>
+  );
+}
+
+async function Offers() {
+  const rows = await query<{ id: number; title: string; category: string; description: string; discount: string | null; valid_until: string | null; link: string | null; company: string | null; vendor: string; vendor_id: string }>(
+    `SELECT o.*, u.organization AS company, u.name AS vendor, u.id AS vendor_id FROM vendor_offers o JOIN "user" u ON u.id=o.user_id
+     WHERE o.moderation='ok' AND (o.valid_until IS NULL OR o.valid_until >= CURRENT_DATE) ORDER BY o.created_at DESC LIMIT 100`);
+  if (!rows.length) return <Empty title="No offers right now" hint="Vendors' discounts and special offers for schools appear here." />;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {rows.map((o) => (
+        <article key={o.id} className="card flex flex-col p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip"><Tag size={12} /> {o.category}</span>
+            {o.discount && <span className="chip bg-gold-300/30 font-semibold text-ink-900">{o.discount}</span>}
+          </div>
+          <h3 className="mt-2 font-bold">{o.title}</h3>
+          <p className="text-sm text-ink-900/60">{o.company ?? o.vendor}{o.valid_until ? ` · valid till ${fmtDate(o.valid_until)}` : ""}</p>
+          <p className="mt-3 text-sm text-ink-900/70">{o.description}</p>
+          <div className="mt-auto flex flex-wrap gap-2 pt-4">
+            <Link href={`/dashboard/network?tab=messages&with=${o.vendor_id}`} className="btn-primary btn-sm">Contact vendor</Link>
+            {o.link && <a href={o.link} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm">Details <ExternalLink size={12} /></a>}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+async function Free({ userId }: { userId: string }) {
+  const rows = await query<{ id: number; title: string; category: string; description: string; quantity: number; location: string | null; company: string | null; vendor: string; mine: boolean; claim: string | null }>(
+    `SELECT f.*, u.organization AS company, u.name AS vendor, (f.user_id=$1) AS mine,
+            (SELECT c.status FROM free_item_claims c WHERE c.item_id=f.id AND c.user_id=$1) AS claim
+     FROM free_items f JOIN "user" u ON u.id=f.user_id WHERE f.moderation='ok' ORDER BY f.created_at DESC LIMIT 100`, [userId]);
+  if (!rows.length) return <Empty title="No free items right now" hint="Vendors give away samples, trial licences and surplus materials to schools here." />;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {rows.map((f) => (
+        <article key={f.id} className="card flex flex-col p-5">
+          <span className="chip w-fit"><Gift size={12} /> {f.category} · {f.quantity} available</span>
+          <h3 className="mt-2 font-bold">{f.title}</h3>
+          <p className="text-sm text-ink-900/60">{f.company ?? f.vendor}{f.location ? ` · ${f.location}` : ""}</p>
+          <p className="mt-3 text-sm text-ink-900/70">{f.description}</p>
+          <div className="mt-auto pt-4">
+            {f.mine ? <span className="chip">Your item</span> : f.claim ? <span className="chip capitalize bg-emerald-50 text-emerald-700">Request {f.claim}</span> : (
+              <details>
+                <summary className="btn-primary btn-sm w-fit cursor-pointer list-none">Request this</summary>
+                <form action={claimFreeItem} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <input type="hidden" name="id" value={f.id} />
+                  <input name="message" maxLength={500} placeholder="Why your school needs it (optional)" className="input flex-1" />
+                  <SubmitButton>Send request</SubmitButton>
+                </form>
+              </details>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }

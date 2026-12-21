@@ -31,12 +31,13 @@ export default async function NetworkPage({ searchParams }: { searchParams: SP }
 async function Feed({ userId, name, image }: { userId: string; name: string; image: string | null }) {
   const posts = await query<{
     id: number; content: string; tag: string | null; created_at: string; user_id: string; name: string; image: string | null;
-    designation: string | null; organization: string | null; likes: number; liked: boolean;
+    designation: string | null; organization: string | null; likes: number; liked: boolean; moderation: string;
   }>(
-    `SELECT p.id, p.content, p.tag, p.created_at, p.user_id, u.name, u.image, u.designation, u.organization,
+    `SELECT p.id, p.content, p.tag, p.moderation, p.created_at, p.user_id, u.name, u.image, u.designation, u.organization,
             (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id)::int AS likes,
             EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=$1) AS liked
      FROM posts p JOIN "user" u ON u.id=p.user_id
+     WHERE p.moderation='ok' OR p.user_id=$1
      ORDER BY (p.user_id IN (SELECT following_id FROM follows WHERE follower_id=$1) OR p.user_id=$1) DESC, p.created_at DESC
      LIMIT 50`,
     [userId],
@@ -67,7 +68,7 @@ async function Feed({ userId, name, image }: { userId: string; name: string; ima
               <p className="text-sm font-semibold">{p.name}</p>
               <p className="truncate text-xs text-ink-900/55">{[p.designation, p.organization].filter(Boolean).join(" · ")} · {fmtDateTime(p.created_at)}</p>
             </div>
-            {p.tag && <span className="chip">{p.tag}</span>}
+            {p.tag && <span className="chip">{p.tag}</span>}{p.moderation !== "ok" && <span className="chip bg-amber-50 text-amber-800">Under review</span>}
           </header>
           <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{p.content}</p>
           <footer className="mt-4 flex items-center gap-2 border-t border-ink-900/5 pt-3">

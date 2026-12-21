@@ -256,3 +256,113 @@ CREATE TABLE IF NOT EXISTS ext_job_cache (
   data        JSONB NOT NULL,
   fetched_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ───────────── Role dashboards (principal / teacher / vendor) ─────────────
+-- Content moderation status on member-created content: ok | flagged | removed
+ALTER TABLE posts           ADD COLUMN IF NOT EXISTS moderation TEXT NOT NULL DEFAULT 'ok';
+ALTER TABLE posts           ADD COLUMN IF NOT EXISTS mod_reason TEXT;
+ALTER TABLE jobs            ADD COLUMN IF NOT EXISTS moderation TEXT NOT NULL DEFAULT 'ok';
+ALTER TABLE jobs            ADD COLUMN IF NOT EXISTS mod_reason TEXT;
+ALTER TABLE vendor_listings ADD COLUMN IF NOT EXISTS moderation TEXT NOT NULL DEFAULT 'ok';
+ALTER TABLE vendor_listings ADD COLUMN IF NOT EXISTS mod_reason TEXT;
+ALTER TABLE partnerships    ADD COLUMN IF NOT EXISTS moderation TEXT NOT NULL DEFAULT 'ok';
+ALTER TABLE partnerships    ADD COLUMN IF NOT EXISTS mod_reason TEXT;
+ALTER TABLE events          ADD COLUMN IF NOT EXISTS moderation TEXT NOT NULL DEFAULT 'ok';
+ALTER TABLE events          ADD COLUMN IF NOT EXISTS mod_reason TEXT;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id          SERIAL PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  body        TEXT,
+  link        TEXT,
+  read        BOOLEAN NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, read, created_at DESC);
+
+-- Schools post what they need; vendors answer with quotations.
+CREATE TABLE IF NOT EXISTS school_requirements (
+  id           SERIAL PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  description  TEXT NOT NULL,
+  quantity     TEXT,
+  budget       TEXT,
+  needed_by    DATE,
+  location     TEXT,
+  status       TEXT NOT NULL DEFAULT 'open',   -- open | closed
+  moderation   TEXT NOT NULL DEFAULT 'ok',
+  mod_reason   TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS requirement_quotes (
+  id              SERIAL PRIMARY KEY,
+  requirement_id  INT  NOT NULL REFERENCES school_requirements(id) ON DELETE CASCADE,
+  vendor_id       TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  price           TEXT NOT NULL,
+  delivery        TEXT,
+  message         TEXT,
+  status          TEXT NOT NULL DEFAULT 'submitted',  -- submitted | shortlisted | accepted | declined
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (requirement_id, vendor_id)
+);
+
+CREATE TABLE IF NOT EXISTS vendor_offers (
+  id           SERIAL PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  description  TEXT NOT NULL,
+  discount     TEXT,
+  valid_until  DATE,
+  link         TEXT,
+  moderation   TEXT NOT NULL DEFAULT 'ok',
+  mod_reason   TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS free_items (
+  id           SERIAL PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  description  TEXT NOT NULL,
+  quantity     INT NOT NULL DEFAULT 1,
+  location     TEXT,
+  moderation   TEXT NOT NULL DEFAULT 'ok',
+  mod_reason   TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS free_item_claims (
+  id          SERIAL PRIMARY KEY,
+  item_id     INT  NOT NULL REFERENCES free_items(id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  message     TEXT,
+  status      TEXT NOT NULL DEFAULT 'requested',  -- requested | approved | declined
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (item_id, user_id)
+);
+
+-- Marketing AI: when a vendor last promoted to schools (rate limit).
+CREATE TABLE IF NOT EXISTS vendor_promotions (
+  id          SERIAL PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  offer_id    INT REFERENCES vendor_offers(id) ON DELETE CASCADE,
+  reached     INT NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Content Moderation AI log: every blocked / flagged attempt, used to surface suspicious accounts.
+CREATE TABLE IF NOT EXISTS moderation_events (
+  id          SERIAL PRIMARY KEY,
+  user_id     TEXT REFERENCES "user"(id) ON DELETE CASCADE,
+  status      TEXT NOT NULL,   -- flagged | blocked
+  reason      TEXT,
+  context     TEXT,
+  excerpt     TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS moderation_events_user_idx ON moderation_events (user_id, created_at DESC);

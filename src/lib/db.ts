@@ -1,5 +1,6 @@
 import { Pool, type QueryResultRow } from "pg";
 import { attachDatabasePool } from "@vercel/functions";
+import { SCHEMA_SQL } from "./schema-sql";
 
 // Single shared pool per server instance (and across hot reloads in development).
 const globalForPg = globalThis as unknown as { pgPool?: Pool };
@@ -45,10 +46,28 @@ function createPool() {
 export const pool: Pool = globalForPg.pgPool ?? createPool();
 globalForPg.pgPool = pool;
 
+/**
+ * App tables are created/updated automatically the first time each server instance runs a query
+ * (every statement is IF NOT EXISTS, so this is safe and quick). Better Auth's own tables come
+ * from `npm run db:migrate`.
+ */
+const globalSchema = globalThis as unknown as { schemaReady?: Promise<void> };
+function ensureSchema() {
+  globalSchema.schemaReady ??= pool
+    .query(SCHEMA_SQL)
+    .then(() => undefined)
+    .catch((e) => {
+      console.error("Schema update failed (will retry on next request):", (e as Error).message);
+      globalSchema.schemaReady = undefined;
+    });
+  return globalSchema.schemaReady;
+}
+
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  await ensureSchema();
   const res = await pool.query<T>(text, params);
   return res.rows;
 }

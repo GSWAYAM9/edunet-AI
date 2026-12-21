@@ -29,6 +29,9 @@ class Where {
     this.params.push(value);
     this.parts.push(sqlWithQ.replaceAll("?", `$${this.params.length}`));
   }
+  raw(sql: string) {
+    this.parts.push(sql);
+  }
   ilike(col: string, v: string | null) {
     if (v) this.add(`${col} ILIKE ?`, `%${v}%`);
   }
@@ -157,6 +160,7 @@ export async function runTool(name: string, args: Args, userId: string): Promise
       );
     }
     case "search_jobs": {
+      w.raw("moderation = 'ok'");
       w.ilike("category", str(args.category));
       w.ilike("country", country(args.country));
       w.ilike("city", str(args.city));
@@ -182,6 +186,7 @@ export async function runTool(name: string, args: Args, userId: string): Promise
       return { source: r.provider === "adzuna" ? "Adzuna job search" : "Google Search", vacancies: r.jobs.slice(0, 10) };
     }
     case "search_vendors": {
+      w.raw("moderation = 'ok'");
       w.ilike("category", str(args.category));
       w.ilike("country", country(args.country));
       w.keywords(["company", "title", "description", "category"], str(args.keywords));
@@ -193,6 +198,7 @@ export async function runTool(name: string, args: Args, userId: string): Promise
       );
     }
     case "search_partnerships": {
+      w.raw("moderation = 'ok'");
       w.ilike("kind", str(args.kind));
       w.ilike("country", country(args.country));
       w.keywords(["school_name", "description", "kind"], str(args.keywords));
@@ -230,6 +236,7 @@ export async function runTool(name: string, args: Args, userId: string): Promise
       return query(`SELECT id, name, country, programs, intake, tuition, ranking FROM universities ${w} LIMIT 10`, w.params);
     }
     case "search_events": {
+      w.raw("moderation = 'ok'");
       w.add("starts_at >= ?", new Date());
       w.ilike("kind", str(args.kind));
       w.keywords(["title", "description", "organizer"], str(args.keywords));

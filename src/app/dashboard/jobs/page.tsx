@@ -1,11 +1,12 @@
 import { Briefcase, Home, MapPin } from "lucide-react";
 import { query } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { BOARDS } from "@/lib/modules";
-import { COUNTRIES } from "@/lib/countries";
-import { Empty, Field, FilterBar, FormPanel, PageHeader, Tabs, fmtDate } from "@/components/ui";
+import { Empty, FilterBar, PageHeader, Tabs, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { applyJob, postJob, setApplicationStatus } from "../actions";
+import Link from "next/link";
+import { applyJob, setApplicationStatus } from "../actions";
+import { candidatesForJob } from "@/lib/matching";
+import { Avatar } from "@/components/ui";
 import { WorldwideJobs } from "./WorldwideJobs";
 import { GLOBAL_COUNTRIES } from "@/lib/global-jobs";
 
@@ -25,8 +26,8 @@ export default async function JobsPage({ searchParams }: { searchParams: SP }) {
     <>
       <PageHeader icon={Briefcase} accent="bg-indigo-500" title="Global Job Portal"
         subtitle="Principal, vice-principal, teacher and administrative vacancies worldwide." />
-      <Tabs base="/dashboard/jobs" current={tab} tabs={[{ id: "browse", label: "On this network" }, { id: "worldwide", label: "Worldwide (live)" }, { id: "applied", label: "My applications" }, { id: "posted", label: "Posted by me" }]} />
-      {tab === "browse" && <Browse userId={u.id} sp={sp} org={u.organization ?? ""} country={u.country ?? ""} city={u.city ?? ""} />}
+      <Tabs base="/dashboard/jobs" current={tab} tabs={[{ id: "browse", label: "On this network" }, { id: "worldwide", label: "Worldwide (live)" }, { id: "applied", label: "My applications" }, { id: "posted", label: "Manage job posts" }]} />
+      {tab === "browse" && <Browse userId={u.id} sp={sp} />}
       {tab === "worldwide" && <WorldwideJobs countries={GLOBAL_COUNTRIES} defaultCountry={u.country ?? ""} />}
       {tab === "applied" && <Applied userId={u.id} />}
       {tab === "posted" && <Posted userId={u.id} />}
@@ -34,9 +35,9 @@ export default async function JobsPage({ searchParams }: { searchParams: SP }) {
   );
 }
 
-async function Browse({ userId, sp, org, country, city }: { userId: string; sp: { q?: string; category?: string; country?: string; acc?: string }; org: string; country: string; city: string }) {
+async function Browse({ userId, sp }: { userId: string; sp: { q?: string; category?: string; country?: string; acc?: string } }) {
   const params: unknown[] = [userId];
-  const where: string[] = [];
+  const where: string[] = ["(j.moderation='ok' OR j.posted_by=$1)"];
   if (sp.q) { params.push(`%${sp.q}%`); const p = `$${params.length}`; where.push(`(j.title ILIKE ${p} OR j.subject ILIKE ${p} OR j.school_name ILIKE ${p} OR j.description ILIKE ${p} OR j.city ILIKE ${p})`); }
   if (sp.category) { params.push(sp.category); where.push(`j.category = $${params.length}`); }
   if (sp.country) { params.push(`%${sp.country}%`); where.push(`j.country ILIKE $${params.length}`); }
@@ -52,25 +53,13 @@ async function Browse({ userId, sp, org, country, city }: { userId: string; sp: 
 
   return (
     <>
-      <FormPanel title="＋ Post a vacancy" action={postJob} submit="Publish vacancy">
-        <Field label="Job title *"><input name="title" required className="input" placeholder="e.g. PGT Physics" /></Field>
-        <Field label="Category *">
-          <select name="category" required className="input">{CATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </Field>
-        <Field label="Subject"><input name="subject" className="input" placeholder="For teaching roles" /></Field>
-        <Field label="School name *"><input name="school_name" required defaultValue={org} className="input" /></Field>
-        <Field label="Country *">
-          <select name="country" required defaultValue={country || "India"} className="input">{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</select>
-        </Field>
-        <Field label="City"><input name="city" defaultValue={city} className="input" /></Field>
-        <Field label="Board">
-          <select name="board" className="input"><option value="">—</option>{BOARDS.map((b) => <option key={b}>{b}</option>)}</select>
-        </Field>
-        <Field label="Salary / package"><input name="salary" className="input" placeholder="e.g. ₹60,000 – ₹80,000 / month" /></Field>
-        <Field label="Minimum experience (years)"><input name="experience_min" type="number" min={0} defaultValue={0} className="input" /></Field>
-        <label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="accommodation" className="h-4 w-4 accent-ink-900" /> Accommodation provided</label>
-        <Field label="Description *" full><textarea name="description" required className="input min-h-28" placeholder="Responsibilities, requirements, benefits…" /></Field>
-      </FormPanel>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-ink-900/60">Vacancies posted by schools on this network.</p>
+        <div className="flex gap-2">
+          <Link href="/dashboard/jobs/matches" className="btn-ghost">✨ Jobs that match you</Link>
+          <Link href="/dashboard/jobs/post" className="btn-primary">＋ Post a job</Link>
+        </div>
+      </div>
 
       <FilterBar>
         <input name="q" defaultValue={sp.q} placeholder="Role, subject, school or city" className="input min-w-52 flex-1" />
@@ -145,43 +134,74 @@ async function Applied({ userId }: { userId: string }) {
 }
 
 async function Posted({ userId }: { userId: string }) {
-  const rows = await query<{
-    job_id: number; title: string; app_id: number | null; status: string | null; cover_note: string | null;
-    name: string | null; email: string | null; designation: string | null; organization: string | null; exp: number | null;
+  const jobs = await query<Parameters<typeof candidatesForJob>[0] & { moderation: string; mod_reason: string | null }>(
+    `SELECT * FROM jobs WHERE posted_by=$1 ORDER BY created_at DESC`, [userId]);
+  if (!jobs.length) {
+    return <Empty title="You haven't posted any vacancies" hint="Post a job and the AI will suggest matching candidates here." />;
+  }
+  const apps = await query<{
+    job_id: number; app_id: number; status: string; cover_note: string | null; user_id: string;
+    name: string; email: string; designation: string | null; organization: string | null; exp: number | null;
   }>(
-    `SELECT j.id AS job_id, j.title, a.id AS app_id, a.status, a.cover_note, u.name, u.email, u.designation, u.organization, u."experienceYears" AS exp
-     FROM jobs j LEFT JOIN job_applications a ON a.job_id=j.id LEFT JOIN "user" u ON u.id=a.user_id
-     WHERE j.posted_by=$1 ORDER BY j.created_at DESC, a.created_at`, [userId]);
-  if (!rows.length) return <Empty title="You haven't posted any vacancies" hint="Use “Post a vacancy” on the Browse tab." />;
-  const byJob = new Map<number, typeof rows>();
-  rows.forEach((r) => byJob.set(r.job_id, [...(byJob.get(r.job_id) ?? []), r]));
+    `SELECT a.job_id, a.id AS app_id, a.status, a.cover_note, a.user_id, u.name, u.email, u.designation, u.organization, u."experienceYears" AS exp
+     FROM job_applications a JOIN jobs j ON j.id=a.job_id JOIN "user" u ON u.id=a.user_id
+     WHERE j.posted_by=$1 ORDER BY a.created_at`, [userId]);
+  const candidates = await Promise.all(jobs.map((j) => candidatesForJob(j, 6)));
   return (
     <div className="space-y-4">
-      {[...byJob.values()].map((apps) => (
-        <div key={apps[0].job_id} className="card p-5">
-          <h3 className="font-bold">{apps[0].title}</h3>
-          {apps[0].app_id === null ? <p className="mt-2 text-sm text-ink-900/55">No applicants yet.</p> : (
-            <ul className="mt-3 divide-y divide-ink-900/5">
-              {apps.map((a) => (
-                <li key={a.app_id} className="flex flex-wrap items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">{a.name} <span className="font-normal text-ink-900/55">· {a.email}</span></p>
-                    <p className="text-xs text-ink-900/55">{[a.designation, a.organization, a.exp ? `${a.exp} yrs` : null].filter(Boolean).join(" · ")}</p>
-                    {a.cover_note && <p className="mt-1 text-sm text-ink-900/70">“{a.cover_note}”</p>}
-                  </div>
-                  <form action={setApplicationStatus} className="flex items-center gap-2">
-                    <input type="hidden" name="id" value={a.app_id!} />
-                    <select name="status" defaultValue={a.status ?? "submitted"} className="input w-auto py-1.5 text-xs">
-                      {["submitted", "shortlisted", "rejected", "hired"].map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    <SubmitButton className="btn-ghost btn-sm">Update</SubmitButton>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ))}
+      {jobs.map((job, i) => {
+        const list = apps.filter((a) => a.job_id === job.id);
+        const applied = new Set(list.map((a) => a.user_id));
+        const suggested = candidates[i].filter((c) => !applied.has(c.id));
+        return (
+          <div key={job.id} className="card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold">{job.title}</h3>
+                <p className="text-sm text-ink-900/55">{job.school_name} · {[job.city, job.country].filter(Boolean).join(", ")} · {list.length} applicant{list.length === 1 ? "" : "s"}</p>
+              </div>
+              {job.moderation !== "ok" && <span className="chip bg-amber-50 text-amber-800">Under review{job.mod_reason ? `: ${job.mod_reason}` : ""}</span>}
+            </div>
+            {list.length === 0 ? <p className="mt-3 text-sm text-ink-900/55">No applicants yet.</p> : (
+              <ul className="mt-3 divide-y divide-ink-900/5">
+                {list.map((a) => (
+                  <li key={a.app_id} className="flex flex-wrap items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">{a.name} <span className="font-normal text-ink-900/55">· {a.email}</span></p>
+                      <p className="text-xs text-ink-900/55">{[a.designation, a.organization, a.exp ? `${a.exp} yrs` : null].filter(Boolean).join(" · ")}</p>
+                      {a.cover_note && <p className="mt-1 text-sm text-ink-900/70">“{a.cover_note}”</p>}
+                    </div>
+                    <form action={setApplicationStatus} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={a.app_id} />
+                      <select name="status" defaultValue={a.status} className="input w-auto py-1.5 text-xs">
+                        {["submitted", "shortlisted", "rejected", "hired"].map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                      <SubmitButton className="btn-ghost btn-sm">Update</SubmitButton>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {suggested.length > 0 && (
+              <div className="mt-4 rounded-xl bg-paper p-4">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-900/55">✨ AI-suggested candidates on the network</p>
+                <ul className="space-y-2">
+                  {suggested.map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-center gap-3">
+                      <Avatar name={c.name ?? "?"} size={32} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold">{c.name} <span className="font-normal text-ink-900/55">· {[c.designation, c.organization].filter(Boolean).join(", ")}</span></p>
+                        <p className="text-xs text-ink-900/55">{c.score}% match · {c.reasons.join(" · ")}</p>
+                      </div>
+                      <Link href={`/dashboard/network?tab=messages&with=${c.id}`} className="btn-ghost btn-sm">Invite to apply</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -20,6 +20,24 @@ A Nilaa AI × Go4Guru platform: LinkedIn + Education Marketplace + AI-powered Sc
 | AI Teacher | Gemini tutor for NCERT/CBSE, ICSE, IB, IGCSE, NEET and IIT-JEE |
 | Competitive Exams, Tours, Teacher Development, Abroad Studies, Partnerships, Events | Filter, register / enquire / enrol / RSVP, post opportunities, host events |
 
+## Role dashboards & AI
+
+Each member gets a dashboard for their role (set at sign-up / onboarding):
+
+| Principal | Teacher | Vendor |
+|---|---|---|
+| Profile · Start a Post · Jobs That Match You · Post a Job · Manage Job Posts · Connections · Messaging · Notifications · Vendors · Events · My School | Home · Profile · Start a Post · Jobs That Match You · My Applications · Connections · Messaging · Training · MyTuty · Notifications | Home · Company Profile · Products & Services · Offers · Free Items · School Requirements · Submit Quotation · Connections · Messaging · Notifications · Reach Schools |
+
+AI engines (`src/lib/matching.ts`, `src/lib/moderation.ts`); every match shows the reasons it was made:
+
+- **Job Matching AI**: ranks vacancies for each member (role, subject, board, city, experience), suggests candidates under Manage Job Posts, and notifies strong matches when a job is posted.
+- **Job Discovery AI**: live vacancies from permitted sources (Adzuna) for the member's role and country.
+- **Vendor Matching AI**: schools post requirements; matching suppliers are notified, quote, and the school shortlists or accepts.
+- **Connection AI**: suggests people by mutual connections, city, board, role and subject.
+- **Education AI**: recommends courses, and competitions that fit the grades in the school's ERP.
+- **Content Moderation AI**: rules + Gemini screen posts, jobs, listings, offers, requirements and messages to strangers. Abuse is blocked; suspected spam/scams are held for the admin queue (Admin → Moderation), which also lists suspicious accounts.
+- **Marketing AI**: ranks schools for each vendor, sends an offer to them (once per 24 h), and writes outreach copy.
+
 ## Run locally
 
 ```bash

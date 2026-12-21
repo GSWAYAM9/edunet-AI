@@ -1,6 +1,16 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { dash, sendEmail } from "@better-auth/infra";
+
+/** sendEmail reports failure in its result instead of throwing; turn that into an error we can see. */
+async function deliver(options: Parameters<typeof sendEmail>[0]) {
+  const res = await sendEmail(options);
+  if (!res.success) {
+    console.error(`Email "${options.template}" to ${options.to} failed:`, res.error);
+    throw new Error(`Email could not be sent: ${res.error ?? "unknown error"}`);
+  }
+  return res;
+}
 import { pool } from "./db";
 
 const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -17,7 +27,7 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
     // Reset emails are sent through the Better Auth dashboard (needs BETTER_AUTH_API_KEY).
     sendResetPassword: async ({ user, url }) => {
-      await sendEmail({
+      await deliver({
         template: "reset-password",
         to: user.email,
         variables: {
@@ -46,7 +56,7 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24, // 24 hours
     sendVerificationEmail: async ({ user, url }) => {
       // Never block sign-up if the email service is unavailable; the user can resend from the dashboard.
-      await sendEmail({
+      await deliver({
         template: "verify-email",
         to: user.email,
         variables: {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Check, Globe, Mic, Sparkles, School, Users, Store, Send } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { MODULES } from "@/lib/modules";
@@ -15,7 +16,9 @@ const PROMPTS = [
   "Recommend AI tools to improve school administration.",
 ];
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  if (error) redirect(`/sign-in?error=${encodeURIComponent(error.slice(0, 40))}`);
   const session = await getSession().catch(() => null);
   const primaryHref = session ? "/dashboard" : "/sign-up";
 

@@ -38,6 +38,10 @@ export const auth = betterAuth({
         },
       }
     : {},
+  account: {
+    // Let someone who signed up with email+password also sign in with Google (same verified email).
+    accountLinking: { enabled: true, trustedProviders: ["google"] },
+  },
   advanced: {
     // Vercel puts the visitor's real IP in these headers (used for rate limiting and dashboard locations).
     ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"] },

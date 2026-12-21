@@ -111,7 +111,7 @@ export default function SignUpForm({ googleEnabled }: { googleEnabled: boolean }
             {googleEnabled && (
               <>
                 <div className="flex items-center gap-3 text-xs text-ink-900/40"><span className="h-px flex-1 bg-ink-900/10" />or<span className="h-px flex-1 bg-ink-900/10" /></div>
-                <GoogleButton label="Sign up with Google" onClick={() => signIn.social({ provider: "google", callbackURL: "/dashboard", newUserCallbackURL: "/onboarding" })} />
+                <GoogleButton label="Sign up with Google" onClick={() => signIn.social({ provider: "google", callbackURL: "/dashboard", newUserCallbackURL: "/onboarding", errorCallbackURL: "/sign-in" })} />
               </>
             )}
           </div>

@@ -6,7 +6,7 @@ import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { AuthShell, GoogleButton } from "@/components/AuthShell";
 import { signIn } from "@/lib/auth-client";
 
-export default function SignInForm({ googleEnabled, justReset = false }: { googleEnabled: boolean; justReset?: boolean }) {
+export default function SignInForm({ googleEnabled, justReset = false, oauthError = null }: { googleEnabled: boolean; justReset?: boolean; oauthError?: string | null }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,11 +30,18 @@ export default function SignInForm({ googleEnabled, justReset = false }: { googl
     <AuthShell>
       <h1 className="h-display text-3xl font-semibold">Welcome back</h1>
       <p className="mt-1.5 text-sm text-ink-900/60">Sign in to your school leadership network.</p>
+      {oauthError && (
+        <p className="mt-4 rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          {oauthError === "account_not_linked"
+            ? "This email already has an account. Sign in with your password once, then Google sign-in will work."
+            : "Google sign-in didn't complete. Please try again, or sign in with your email and password."}
+        </p>
+      )}
       {justReset && <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700">Password updated. Sign in with your new password.</p>}
 
       {googleEnabled && (
         <div className="mt-8 space-y-5">
-          <GoogleButton onClick={() => signIn.social({ provider: "google", callbackURL: "/dashboard", newUserCallbackURL: "/onboarding" })} />
+          <GoogleButton onClick={() => signIn.social({ provider: "google", callbackURL: "/dashboard", newUserCallbackURL: "/onboarding", errorCallbackURL: "/sign-in" })} />
           <div className="flex items-center gap-3 text-xs text-ink-900/40"><span className="h-px flex-1 bg-ink-900/10" />or with email<span className="h-px flex-1 bg-ink-900/10" /></div>
         </div>
       )}

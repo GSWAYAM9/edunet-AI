@@ -58,6 +58,7 @@ export default function SignUpForm({ googleEnabled }: { googleEnabled: boolean }
       city: account.city.trim(),
       ...toUserFields(profile),
       onboarded: true,
+      callbackURL: "/dashboard?verified=1",
     });
     setLoading(false);
     if (error) {

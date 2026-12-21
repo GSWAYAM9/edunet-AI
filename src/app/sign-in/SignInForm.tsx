@@ -33,7 +33,7 @@ export default function SignInForm({ googleEnabled, justReset = false, oauthErro
       {oauthError && (
         <p className="mt-4 rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
           {oauthError === "account_not_linked"
-            ? "This email already has an account. Sign in with your password once, then Google sign-in will work."
+            ? "This email is already registered with a password but hasn't been verified yet. Sign in with your password, verify your email from the banner on your dashboard, and Google sign-in will then work."
             : "Google sign-in didn't complete. Please try again, or sign in with your email and password."}
         </p>
       )}

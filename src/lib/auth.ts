@@ -38,6 +38,27 @@ export const auth = betterAuth({
         },
       }
     : {},
+  // Password sign-ups verify their email (sent through the Better Auth dashboard).
+  // A verified email is also what lets Google sign-in attach to an existing account safely.
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24, // 24 hours
+    sendVerificationEmail: async ({ user, url }) => {
+      // Never block sign-up if the email service is unavailable; the user can resend from the dashboard.
+      await sendEmail({
+        template: "verify-email",
+        to: user.email,
+        variables: {
+          verificationUrl: url,
+          userEmail: user.email,
+          userName: user.name,
+          appName: "Principals Connect AI",
+          expirationMinutes: String(60 * 24),
+        },
+      }).catch((e) => console.error("Verification email failed", (e as Error).message));
+    },
+  },
   account: {
     // Let someone who signed up with email+password also sign in with Google (same verified email).
     accountLinking: { enabled: true, trustedProviders: ["google"] },

@@ -10,7 +10,7 @@ A Nilaa AI × Go4Guru platform: LinkedIn + Education Marketplace + AI-powered Sc
 | Area | Features |
 |---|---|
 | Landing page | Hero, ecosystem, all modules, AI examples, audiences |
-| Auth | Sign in, 3-step registration (role → account → profile), Google sign-in + onboarding, protected routes |
+| Auth | Google sign-in / sign-up (Better Auth), profile onboarding (role, school, location, details), protected routes |
 | Dashboard | Overview, stats, every module, suggestions, quick AI box |
 | AI Assistant | Gemini with function-calling over live platform data (members, jobs, vendors, partnerships, exams, tours, training, universities, events, your ERP); voice input; markdown replies |
 | Principals Network | Feed (post / like), find people, follow, direct messages |
@@ -51,11 +51,15 @@ Put your email in `ADMIN_EMAILS` (comma-separated for several admins). Admins ge
 
 Jobs, vendor listings, partnership opportunities, events and network posts are also created directly by members.
 
+## Deleting all members
+
+`npm run db:delete-users -- --confirm` permanently removes every account and everything members created
+(admin-published exams, tours, trainings and universities are kept). It runs against `DATABASE_URL` in `.env.local`.
+
 ## Notes
 
 - Never commit `.env.local`; it is git-ignored.
 - AI requests are limited to 15 messages per user per minute (`src/app/api/ai/route.ts`).
-- Password-reset emails are sent through the Better Auth dashboard, so `BETTER_AUTH_API_KEY` must be set.
 - `/api/health` returns `{ ok, db }` publicly; signed-in admins also see which settings are configured.
 
 ## Project layout

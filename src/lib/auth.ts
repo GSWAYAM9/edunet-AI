@@ -1,44 +1,22 @@
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
-import { dash, sendEmail } from "@better-auth/infra";
-
-/** sendEmail reports failure in its result instead of throwing; turn that into an error we can see. */
-async function deliver(options: Parameters<typeof sendEmail>[0]) {
-  const res = await sendEmail(options);
-  if (!res.success) {
-    console.error(`Email "${options.template}" to ${options.to} failed:`, res.error);
-    throw new Error(`Email could not be sent: ${res.error ?? "unknown error"}`);
-  }
-  return res;
-}
+import { dash } from "@better-auth/infra";
 import { pool } from "./db";
 
 const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const passwordEnabled = process.env.ALLOW_PASSWORD_AUTH === "true";
 
 export const auth = betterAuth({
   appName: "Principals Connect AI",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
+  // Members sign in with Google only. Email + password can be switched on for local testing
+  // with ALLOW_PASSWORD_AUTH=true (never set it in production).
   emailAndPassword: {
-    enabled: true,
+    enabled: passwordEnabled,
     minPasswordLength: 8,
     autoSignIn: true,
-    resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
-    // Reset emails are sent through the Better Auth dashboard (needs BETTER_AUTH_API_KEY).
-    sendResetPassword: async ({ user, url }) => {
-      await deliver({
-        template: "reset-password",
-        to: user.email,
-        variables: {
-          resetLink: url,
-          userEmail: user.email,
-          userName: user.name,
-          appName: "Principals Connect AI",
-          expirationMinutes: "60",
-        },
-      });
-    },
   },
   socialProviders: googleEnabled
     ? {
@@ -48,29 +26,7 @@ export const auth = betterAuth({
         },
       }
     : {},
-  // Password sign-ups verify their email (sent through the Better Auth dashboard).
-  // A verified email is also what lets Google sign-in attach to an existing account safely.
-  emailVerification: {
-    sendOnSignUp: true,
-    autoSignInAfterVerification: true,
-    expiresIn: 60 * 60 * 24, // 24 hours
-    sendVerificationEmail: async ({ user, url }) => {
-      // Never block sign-up if the email service is unavailable; the user can resend from the dashboard.
-      await deliver({
-        template: "verify-email",
-        to: user.email,
-        variables: {
-          verificationUrl: url,
-          userEmail: user.email,
-          userName: user.name,
-          appName: "Principals Connect AI",
-          expirationMinutes: String(60 * 24),
-        },
-      }).catch((e) => console.error("Verification email failed", (e as Error).message));
-    },
-  },
   account: {
-    // Let someone who signed up with email+password also sign in with Google (same verified email).
     accountLinking: { enabled: true, trustedProviders: ["google"] },
   },
   advanced: {
@@ -106,3 +62,4 @@ export const auth = betterAuth({
 
 export type Session = typeof auth.$Infer.Session;
 export const isGoogleEnabled = googleEnabled;
+export const isPasswordEnabled = passwordEnabled;

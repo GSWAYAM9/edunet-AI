@@ -5,13 +5,11 @@ import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { Avatar, Stat, TZ, fmtDateTime, fmtDay, fmtMon } from "@/components/ui";
 import { toggleFollow } from "./actions";
-import { VerifyEmailBanner } from "./VerifyEmailBanner";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Dashboard – Principals Connect AI" };
 
-export default async function Overview({ searchParams }: { searchParams: Promise<{ verified?: string }> }) {
-  const { verified } = await searchParams;
+export default async function Overview() {
   const u = await requireUser();
   const [counts, jobs, events, people] = await Promise.all([
     queryOne<{ following: number; followers: number; applications: number; enquiries: number; enrolments: number; unread: number }>(
@@ -43,7 +41,6 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
   return (
     <div className="space-y-8">
-      <VerifyEmailBanner email={u.email} verified={Boolean(u.emailVerified)} justVerified={verified === "1"} />
       {/* Welcome + AI */}
       <section className="relative overflow-hidden rounded-3xl bg-ink-900 p-7 text-white sm:p-9">
         <div className="grain absolute inset-0" />

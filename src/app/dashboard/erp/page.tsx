@@ -1,6 +1,7 @@
 import { LayoutDashboard, Trash2 } from "lucide-react";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { ImportPanel } from "./ImportPanel";
 import { Empty, Field, FormPanel, PageHeader, Stat, Tabs, fmtDate, money, todayISO } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { erpAddRoute, erpAddStaff, erpAddStudent, erpDelete, erpRecordPayment, erpSaveAttendance, erpSetAdmission } from "../actions";
@@ -20,7 +21,7 @@ export default async function ERPPage({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "overview";
   const u = await requireUser();
-  const students = await query<Student>(`SELECT * FROM erp_students WHERE owner_id=$1 ORDER BY grade, section, name`, [u.id]);
+  const students = await query<Student>(`SELECT * FROM erp_students WHERE owner_id=$1 ORDER BY CASE grade WHEN 'Nursery' THEN -2 WHEN 'LKG' THEN -1 WHEN 'UKG' THEN 0 ELSE COALESCE(substring(grade from '\\d+')::int, 99) END, grade, section, name`, [u.id]);
   const routes = await query<{ id: number; name: string; vehicle: string | null; driver: string | null; stops: string | null }>(`SELECT * FROM erp_routes WHERE owner_id=$1 ORDER BY name`, [u.id]);
 
   return (
@@ -94,7 +95,8 @@ function Admissions({ students, routes }: { students: Student[]; routes: { name:
   const apps = students.filter((s) => s.admission_status === "applied");
   return (
     <>
-      <FormPanel title="＋ New admission enquiry / application" action={erpAddStudent} submit="Save application" open={apps.length === 0}>
+      <ImportPanel kind="admissions" />
+      <FormPanel title="＋ New admission enquiry / application" action={erpAddStudent} submit="Save application">
         <StudentForm routes={routes} status="applied" />
       </FormPanel>
       {apps.length === 0 ? <Empty title="No pending applications" /> : (
@@ -119,7 +121,8 @@ function Students({ students, routes }: { students: Student[]; routes: { name: s
   const list = students.filter((s) => s.admission_status === "enrolled");
   return (
     <>
-      <FormPanel title="＋ Add enrolled student" action={erpAddStudent} submit="Add student" open={list.length === 0}>
+      <ImportPanel kind="students" defaultOpen={list.length === 0} />
+      <FormPanel title="＋ Add one student manually" action={erpAddStudent} submit="Add student">
         <StudentForm routes={routes} status="enrolled" />
       </FormPanel>
       {list.length === 0 ? <Empty title="No students yet" /> : (
@@ -152,8 +155,10 @@ function Students({ students, routes }: { students: Student[]; routes: { name: s
 
 function Fees({ students }: { students: Student[] }) {
   const list = students.filter((s) => s.admission_status === "enrolled");
-  if (!list.length) return <Empty title="No students yet" hint="Add students to start tracking fees." />;
+  if (!list.length) return <Empty title="No students yet" hint="Import or add students in the Students tab to start tracking fees." />;
   return (
+    <>
+    <ImportPanel kind="fees" />
     <div className="card overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-paper text-left text-xs uppercase tracking-wide text-ink-900/55">
@@ -183,18 +188,20 @@ function Fees({ students }: { students: Student[] }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
 async function Attendance({ students, day }: { students: Student[]; day?: string }) {
   const d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayISO();
   const list = students.filter((s) => s.admission_status === "enrolled");
-  if (!list.length) return <Empty title="No students yet" hint="Add students to start marking attendance." />;
+  if (!list.length) return <Empty title="No students yet" hint="Import or add students in the Students tab to start marking attendance." />;
   const marks = await query<{ student_id: number; status: string }>(
     `SELECT student_id, status FROM erp_attendance WHERE day=$1 AND student_id = ANY($2::int[])`, [d, list.map((s) => s.id)]);
   const m = new Map(marks.map((x) => [x.student_id, x.status]));
   return (
     <>
+      <ImportPanel kind="attendance" />
       <form className="mb-4 flex items-end gap-2">
         <input type="hidden" name="tab" value="attendance" />
         <Field label="Date"><input type="date" name="day" defaultValue={d} className="input" /></Field>
@@ -225,8 +232,8 @@ async function Academics({ userId }: { userId: string }) {
     `SELECT s.grade, s.section, count(DISTINCT s.id)::int AS students,
             round(100.0 * count(a.*) FILTER (WHERE a.status IN ('present','late')) / NULLIF(count(a.*),0))::int AS att
      FROM erp_students s LEFT JOIN erp_attendance a ON a.student_id=s.id AND a.day > $2::date - 30
-     WHERE s.owner_id=$1 AND s.admission_status='enrolled' GROUP BY s.grade, s.section ORDER BY s.grade, s.section`, [userId, todayISO()]);
-  if (!rows.length) return <Empty title="No classes yet" hint="Classes appear here once students are enrolled." />;
+     WHERE s.owner_id=$1 AND s.admission_status='enrolled' GROUP BY s.grade, s.section ORDER BY CASE s.grade WHEN 'Nursery' THEN -2 WHEN 'LKG' THEN -1 WHEN 'UKG' THEN 0 ELSE COALESCE(substring(s.grade from '\\d+')::int, 99) END, s.grade, s.section`, [userId, todayISO()]);
+  if (!rows.length) return <Empty title="No classes yet" hint="Classes are built automatically from your students. Import your student list in the Students tab." />;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map((r) => (
@@ -248,7 +255,8 @@ async function Staff({ userId }: { userId: string }) {
   const payroll = staff.reduce((a, s) => a + Number(s.salary), 0);
   return (
     <>
-      <FormPanel title="＋ Add staff member" action={erpAddStaff} submit="Add staff" open={staff.length === 0}>
+      <ImportPanel kind="staff" defaultOpen={staff.length === 0} />
+      <FormPanel title="＋ Add one staff member manually" action={erpAddStaff} submit="Add staff">
         <Field label="Name *"><input name="name" required className="input" /></Field>
         <Field label="Role *"><input name="role" required className="input" placeholder="e.g. PGT Mathematics" /></Field>
         <Field label="Department"><input name="department" className="input" placeholder="e.g. Science" /></Field>
@@ -285,7 +293,8 @@ async function Staff({ userId }: { userId: string }) {
 function Transport({ routes, students }: { routes: { id: number; name: string; vehicle: string | null; driver: string | null; stops: string | null }[]; students: Student[] }) {
   return (
     <>
-      <FormPanel title="＋ Add bus route" action={erpAddRoute} submit="Add route" open={routes.length === 0}>
+      <ImportPanel kind="routes" defaultOpen={routes.length === 0} />
+      <FormPanel title="＋ Add one route manually" action={erpAddRoute} submit="Add route">
         <Field label="Route name *"><input name="name" required className="input" placeholder="e.g. Route 3 – Sector 21" /></Field>
         <Field label="Vehicle"><input name="vehicle" className="input" placeholder="e.g. DL 1PC 4521 (40 seats)" /></Field>
         <Field label="Driver"><input name="driver" className="input" placeholder="Name & phone" /></Field>

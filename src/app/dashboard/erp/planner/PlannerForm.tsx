@@ -43,7 +43,7 @@ export function PlannerForm(p: Props) {
         body: JSON.stringify({ kind, grade, section, subject: subject === "Other" ? other : subject, board, textbook, start, end, periodsPerWeek: ppw, periodMinutes: mins, topic, lessonCount: count, notes }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Something went wrong.");
+      if (!r.ok) throw new Error(`${j.error || "Something went wrong."}${j.detail ? ` (${j.code ? `${j.code}: ` : ""}${j.detail})` : ""}`);
       router.push(`/dashboard/erp/planner/${j.id}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Something went wrong.");

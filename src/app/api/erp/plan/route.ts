@@ -59,24 +59,53 @@ export async function POST(req: Request) {
      WHERE s.owner_id=$1 AND s.admission_status='enrolled' AND s.grade=$2 AND ($3::text IS NULL OR s.section=$3)`,
     [u.id, p.grade, p.section, todayISO()]);
 
-  let raw: unknown;
-  try {
-    const res = await gemini().models.generateContent({
-      model: GEMINI_MODEL,
-      contents: planPrompt(p, { school: u.organization || "the school", students: ctx?.students ?? 0, attendance: ctx?.att ?? null }, periods, unit),
-      config: {
-        abortSignal: AbortSignal.timeout(55_000),
-        responseMimeType: "application/json",
-        responseSchema: PLAN_SCHEMA,
-        maxOutputTokens: 24_000,
-        temperature: 0.4,
-      },
-    });
-    raw = JSON.parse(res.text ?? "");
-  } catch (e) {
-    console.error("plan generation failed", e);
-    const msg = e instanceof Error && /abort|timeout/i.test(e.message) ? "The AI took too long. Try a shorter date range or fewer lessons." : "The AI couldn't create the plan just now. Please try again.";
-    return NextResponse.json({ error: msg }, { status: 502 });
+  const prompt = planPrompt(p, { school: u.organization || "the school", students: ctx?.students ?? 0, attendance: ctx?.att ?? null }, periods, unit);
+  const deadline = Date.now() + 56_000;
+  let raw: unknown = null;
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= 3 && !raw; attempt++) {
+    const left = deadline - Date.now();
+    if (left < 8_000) break;
+    try {
+      const res = await gemini().models.generateContent({
+        model: GEMINI_MODEL,
+        // After a cut-off answer, ask for a tighter plan so it fits.
+        contents: attempt > 1 && lastErr instanceof SyntaxError ? `${prompt}\n\nKeep every text field under 20 words so the whole plan fits in one response.` : prompt,
+        config: {
+          abortSignal: AbortSignal.timeout(left),
+          responseMimeType: "application/json",
+          responseSchema: PLAN_SCHEMA,
+          maxOutputTokens: 32_000,
+          temperature: 0.4,
+        },
+      });
+      const text = res.text ?? "";
+      const finish = res.candidates?.[0]?.finishReason;
+      if (!text) throw Object.assign(new Error(`Empty response (${finish ?? "no reason"})`), { status: finish === "SAFETY" ? 400 : 500 });
+      raw = JSON.parse(text); // SyntaxError when the answer was cut off (MAX_TOKENS)
+    } catch (e) {
+      lastErr = e;
+      const status = (e as { status?: number }).status;
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error(`plan generation attempt ${attempt} failed`, status ?? "", msg.slice(0, 400));
+      const retryable = e instanceof SyntaxError || status === 429 || status === 500 || status === 503 || /overloaded|UNAVAILABLE|INTERNAL|fetch failed|ECONNRESET/i.test(msg);
+      if (!retryable) break;
+      if (!(e instanceof SyntaxError)) await new Promise((r) => setTimeout(r, Math.min(4_000, 1_500 * attempt)));
+    }
+  }
+  if (!raw) {
+    const status = (lastErr as { status?: number } | null)?.status;
+    const msg = lastErr instanceof Error ? lastErr.message : String(lastErr ?? "");
+    const friendly =
+      lastErr instanceof SyntaxError ? "The plan was too long for one response. Try a shorter date range (for example one term at a time)."
+      : status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg) ? "The Gemini API key has hit its usage limit. Wait a minute and try again; if it keeps happening, check the quota or billing for the key in Google AI Studio."
+      : status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg) ? "The Gemini API key was rejected. Check GEMINI_API_KEY in Vercel."
+      : status === 404 ? `The Gemini model "${GEMINI_MODEL}" isn't available for this key. Set GEMINI_MODEL in Vercel to a model the key can use.`
+      : /abort|timeout|deadline/i.test(msg) ? "The AI took too long. Try a shorter date range or fewer lessons."
+      : status === 503 || /overloaded|UNAVAILABLE/i.test(msg) ? "Google's AI service is busy right now. Please try again in a minute."
+      : "The AI couldn't create the plan just now. Please try again.";
+    const detail = (msg.match(/"message"\s*:\s*"([^"]+)"/)?.[1] ?? msg).slice(0, 160);
+    return NextResponse.json({ error: friendly, code: status ?? null, detail }, { status: 502 });
   }
   const plan = normalisePlan(raw, periods);
   if (p.kind === "scheme" ? !plan.schedule.length : !plan.lessons.length) {

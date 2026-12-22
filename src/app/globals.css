@@ -4,17 +4,17 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
 
-  --color-ink-950: #060f26;
-  --color-ink-900: #0b1b3f;
-  --color-ink-800: #13285a;
-  --color-ink-700: #1d3a7a;
-  --color-ink-600: #2c4f9c;
-  --color-paper: #f7f5f0;
-  --color-paper-2: #efebe2;
-  --color-gold-300: #f6d98a;
-  --color-gold-400: #eebd4a;
-  --color-gold-500: #e0a526;
-  --color-gold-600: #b98114;
+  --color-ink-950: #18222d;
+  --color-ink-900: #273747;
+  --color-ink-800: #2f4357;
+  --color-ink-700: #36506a;
+  --color-ink-600: #46637f;
+  --color-paper: #f5f8f7;
+  --color-paper-2: #e9efed;
+  --color-gold-300: #a7e3c6;
+  --color-gold-400: #4cc48f;
+  --color-gold-500: #24a771;
+  --color-gold-600: #1b8659;
 }
 
 html { scroll-behavior: smooth; }
@@ -32,11 +32,11 @@ body {
 
 @layer components {
   .btn-primary { @apply btn bg-ink-900 text-white hover:bg-ink-800 shadow-sm; }
-  .btn-gold { @apply btn bg-gold-500 text-ink-950 hover:bg-gold-400 shadow-sm; }
+  .btn-gold { @apply btn bg-gold-500 text-white hover:bg-gold-600 shadow-sm; }
   .btn-ghost { @apply btn bg-white text-ink-900 ring-1 ring-ink-900/10 hover:ring-ink-900/25; }
   .btn-sm { @apply px-3.5 py-1.5 text-xs; }
 
-  .card { @apply rounded-2xl bg-white ring-1 ring-ink-900/[0.07] shadow-[0_1px_2px_rgba(11,27,63,0.04)]; }
+  .card { @apply rounded-2xl bg-white ring-1 ring-ink-900/[0.07] shadow-[0_1px_2px_rgba(39,55,71,0.05)]; }
   .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-900/60; }
   .input {
     @apply w-full rounded-xl border border-ink-900/15 bg-white px-3.5 py-2.5 text-sm text-ink-900 outline-none transition

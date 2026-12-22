@@ -120,7 +120,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <div className="flex items-center gap-2 border-t border-ink-900/5 px-4 py-3">
                 <div className="flex-1 rounded-full bg-paper px-4 py-2 text-xs text-ink-900/40">Type or speak a requirement…</div>
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-paper text-ink-900/60"><Mic size={15} /></span>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-500 text-ink-950"><Send size={15} /></span>
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-500 text-white"><Send size={15} /></span>
               </div>
             </div>
             <div className="absolute -left-8 -top-8 hidden rounded-2xl bg-white px-4 py-3 text-ink-900 shadow-xl sm:block">
@@ -164,11 +164,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           {/* Orbit graphic */}
           <div className="relative mx-auto h-80 w-80">
             <svg viewBox="0 0 320 320" className="spin-slow absolute inset-0">
-              <circle cx="160" cy="160" r="150" fill="none" stroke="#0b1b3f" strokeOpacity=".12" strokeDasharray="4 6" />
-              <circle cx="160" cy="160" r="105" fill="none" stroke="#0b1b3f" strokeOpacity=".1" />
+              <circle cx="160" cy="160" r="150" fill="none" stroke="#273747" strokeOpacity=".12" strokeDasharray="4 6" />
+              <circle cx="160" cy="160" r="105" fill="none" stroke="#273747" strokeOpacity=".1" />
               {MODULES.slice(1).map((_, i, arr) => {
                 const a = (i / arr.length) * Math.PI * 2;
-                return <circle key={i} cx={160 + 150 * Math.cos(a)} cy={160 + 150 * Math.sin(a)} r="6" fill={i % 2 ? "#e0a526" : "#1d3a7a"} />;
+                return <circle key={i} cx={160 + 150 * Math.cos(a)} cy={160 + 150 * Math.sin(a)} r="6" fill={i % 2 ? "#24a771" : "#36506a"} />;
               })}
             </svg>
             <div className="absolute inset-[22%] grid place-items-center rounded-full bg-ink-900 text-center text-white shadow-2xl shadow-ink-900/30">

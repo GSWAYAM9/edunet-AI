@@ -129,7 +129,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
                 <div key={i} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-ink-900 px-4 py-2.5 text-sm text-white">{m.content}</div>
               ) : (
                 <div key={i} className="flex gap-3">
-                  <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-500 text-ink-950"><Sparkles size={15} /></span>
+                  <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-500 text-white"><Sparkles size={15} /></span>
                   <div className="min-w-0 flex-1">
                     {m.tools && m.tools.length > 0 && (
                       <div className="mb-2 flex flex-wrap gap-1.5">
@@ -143,7 +143,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
             )}
             {loading && (
               <div className="flex items-center gap-3 text-sm text-ink-900/55">
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-500 text-ink-950"><LoaderCircle size={15} className="animate-spin" /></span>
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-500 text-white"><LoaderCircle size={15} className="animate-spin" /></span>
                 {channel === "assistant" ? "Searching the network…" : "Thinking…"}
               </div>
             )}
@@ -167,7 +167,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
             {listening ? <MicOff size={18} /> : <Mic size={18} />}
           </button>
         )}
-        <button disabled={loading || !input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-500 text-ink-950 transition hover:bg-gold-400 disabled:opacity-50">
+        <button disabled={loading || !input.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-500 text-white transition hover:bg-gold-400 disabled:opacity-50">
           <Send size={17} />
         </button>
       </form>

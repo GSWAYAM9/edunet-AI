@@ -36,7 +36,7 @@ export function Sidebar({ user, isAdmin = false, unread = 0 }: { user: U; isAdmi
       <Link key={i.href + i.label} href={i.href}
         className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}>
         <i.icon size={17} /> <span className="flex-1 truncate">{i.label}</span>
-        {i.badge === "notifications" && unread > 0 && <span className="rounded-full bg-gold-500 px-1.5 py-px text-[0.65rem] font-bold text-ink-950">{unread > 99 ? "99+" : unread}</span>}
+        {i.badge === "notifications" && unread > 0 && <span className="rounded-full bg-gold-500 px-1.5 py-px text-[0.65rem] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
         {i.ai && !active && <span className="rounded bg-white/10 px-1 py-px text-[0.55rem] font-bold tracking-wide text-gold-300">AI</span>}
       </Link>
     );

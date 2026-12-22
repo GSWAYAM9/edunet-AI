@@ -7,6 +7,8 @@ export const metadata: Metadata = {
     "Connecting School Leaders. Empowering Global Education. Networking, jobs, vendors, School ERP and AI for principals worldwide.",
 };
 
+export const viewport = { themeColor: "#273747" };
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">

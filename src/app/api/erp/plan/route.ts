@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     `SELECT count(DISTINCT s.id)::int AS students,
             round(100.0 * count(a.*) FILTER (WHERE a.status IN ('present','late')) / NULLIF(count(a.*),0))::int AS att
      FROM erp_students s LEFT JOIN erp_attendance a ON a.student_id=s.id AND a.day > $4::date - 30
-     WHERE s.owner_id=$1 AND s.admission_status='enrolled' AND s.grade=$2 AND COALESCE(s.section,'')=COALESCE($3,'')`,
+     WHERE s.owner_id=$1 AND s.admission_status='enrolled' AND s.grade=$2 AND ($3::text IS NULL OR s.section=$3)`,
     [u.id, p.grade, p.section, todayISO()]);
 
   let raw: unknown;

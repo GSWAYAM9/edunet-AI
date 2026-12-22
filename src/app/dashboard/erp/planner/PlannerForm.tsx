@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { BookOpenCheck, CalendarRange, LoaderCircle, Sparkles } from "lucide-react";
 import { GRADES, SUBJECTS, buildPeriods, weeksBetween } from "@/lib/academic-plan";
 
-type Props = { grade: string; section: string; board: string; boards: string[]; classes: { grade: string; section: string | null }[]; start: string; end: string };
+type Props = { grade: string; section: string; board: string; boards: string[]; classes: { grade: string; section: string | null; students: number }[]; start: string; end: string };
 
 export function PlannerForm(p: Props) {
   const router = useRouter();
   const [kind, setKind] = useState<"scheme" | "lessons">("scheme");
-  const [cls, setCls] = useState(p.grade ? `${p.grade}|${p.section}` : p.classes[0] ? `${p.classes[0].grade}|${p.classes[0].section ?? ""}` : "Class 1|");
+  const [grade, setGrade] = useState(p.grade || p.classes[0]?.grade || "Class 1");
+  const [section, setSection] = useState(p.grade ? p.section : (p.classes[0]?.section ?? ""));
   const [subject, setSubject] = useState("Mathematics");
   const [other, setOther] = useState("");
   const [board, setBoard] = useState(p.board);
@@ -25,11 +26,13 @@ export function PlannerForm(p: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const [grade, section] = cls.split("|");
   const validRange = start && end && end >= start && weeksBetween(start, end) <= 53;
   const span = validRange ? buildPeriods(start, end) : null;
-  const classOptions = [...p.classes.map((c) => `${c.grade}|${c.section ?? ""}`)];
-  for (const g of GRADES) if (!classOptions.some((o) => o.startsWith(`${g}|`))) classOptions.push(`${g}|`);
+  // Every class, plus any non-standard class names from the ERP; every section A–F plus any the ERP uses.
+  const grades = [...GRADES, ...p.classes.map((c) => c.grade).filter((g, i, a) => !GRADES.includes(g) && a.indexOf(g) === i)];
+  const counts = new Map(p.classes.filter((c) => c.grade === grade).map((c) => [c.section ?? "", c.students]));
+  const sections = [...new Set(["A", "B", "C", "D", "E", "F", ...[...counts.keys()].filter(Boolean)])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,8 +66,14 @@ export function PlannerForm(p: Props) {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="block"><span className="label">Class *</span>
-          <select value={cls} onChange={(e) => setCls(e.target.value)} className="input">
-            {classOptions.map((o) => { const [g, s] = o.split("|"); return <option key={o} value={o}>{g}{s ? ` – ${s}` : ""}</option>; })}
+          <select value={grade} onChange={(e) => { setGrade(e.target.value); setSection(""); }} className="input">
+            {grades.map((g) => <option key={g} value={g}>{g}</option>)}
+          </select>
+        </label>
+        <label className="block"><span className="label">Section</span>
+          <select value={section} onChange={(e) => setSection(e.target.value)} className="input">
+            <option value="">All sections{total ? ` (${total} students)` : ""}</option>
+            {sections.map((s) => <option key={s} value={s}>Section {s}{counts.get(s) ? ` (${counts.get(s)} students)` : ""}</option>)}
           </select>
         </label>
         <label className="block"><span className="label">Subject *</span>

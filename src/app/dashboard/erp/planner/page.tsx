@@ -17,8 +17,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const u = await requireUser();
   if (u.role === "vendor") redirect("/dashboard");
   const [classes, plans] = await Promise.all([
-    query<{ grade: string; section: string | null }>(
-      `SELECT DISTINCT grade, section, ${ORDER} AS o FROM erp_students WHERE owner_id=$1 AND admission_status='enrolled' ORDER BY o, grade, section`, [u.id]),
+    query<{ grade: string; section: string | null; students: number }>(
+      `SELECT grade, section, count(*)::int AS students, min(${ORDER}) AS o FROM erp_students WHERE owner_id=$1 AND admission_status='enrolled'
+       GROUP BY grade, section ORDER BY o, grade, section`, [u.id]),
     query<{ id: number; title: string; kind: string; grade: string; section: string | null; created_at: string }>(
       `SELECT id, title, kind, grade, section, created_at FROM erp_plans WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100`, [u.id]),
   ]);

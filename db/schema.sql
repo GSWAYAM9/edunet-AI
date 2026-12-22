@@ -366,3 +366,18 @@ CREATE TABLE IF NOT EXISTS moderation_events (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS moderation_events_user_idx ON moderation_events (user_id, created_at DESC);
+
+-- Academic Planner: AI-generated schemes of work and lesson plans per class (private to the school).
+CREATE TABLE IF NOT EXISTS erp_plans (
+  id          SERIAL PRIMARY KEY,
+  owner_id    TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  grade       TEXT NOT NULL,
+  section     TEXT,
+  subject     TEXT NOT NULL,
+  kind        TEXT NOT NULL,          -- scheme | lessons
+  title       TEXT NOT NULL,
+  params      JSONB NOT NULL,
+  plan        JSONB NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS erp_plans_owner_idx ON erp_plans (owner_id, created_at DESC);

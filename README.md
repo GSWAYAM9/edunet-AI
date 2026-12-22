@@ -45,6 +45,13 @@ Each tab has *Import from Excel / CSV* with downloadable templates. Headings are
 grades like `V`, `5th`, `Std 5` become `Class 5`, Indian dates (22/12/2026) and ₹/comma amounts are understood, and every row is previewed and validated
 before saving. Re-importing a file updates existing records instead of duplicating them. Logic: `src/lib/erp-import.ts`, `src/app/dashboard/erp/import-actions.ts`.
 
+## Academic Planner
+
+School ERP → Academics → **Plan academics** opens `/dashboard/erp/planner`: pick a class, subject, board, date range and timetable, and Gemini builds a
+structured **scheme of work** (units, week-by-week or month-by-month schedule, assessment plan, resources, sample lessons) or detailed **lesson plans**
+for a topic. Plans are saved per school and download as an A4 PDF (rendered in the browser with `@react-pdf/renderer`; Noto Sans + Noto Sans Devanagari
+in `public/fonts` so Hindi/Sanskrit plans render correctly).
+
 ## Run locally
 
 ```bash

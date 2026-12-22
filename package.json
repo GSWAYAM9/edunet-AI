@@ -13,6 +13,7 @@
   "dependencies": {
     "@better-auth/infra": "^0.4.36",
     "@google/genai": "^3.11.1",
+    "@react-pdf/renderer": "^4.9.2",
     "@vercel/functions": "^4.0.4",
     "better-auth": "^1.7.30",
     "katex": "^0.19.1",

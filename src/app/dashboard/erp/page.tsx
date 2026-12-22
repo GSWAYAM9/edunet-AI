@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LayoutDashboard, Trash2 } from "lucide-react";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -235,6 +236,11 @@ async function Academics({ userId }: { userId: string }) {
      WHERE s.owner_id=$1 AND s.admission_status='enrolled' GROUP BY s.grade, s.section ORDER BY CASE s.grade WHEN 'Nursery' THEN -2 WHEN 'LKG' THEN -1 WHEN 'UKG' THEN 0 ELSE COALESCE(substring(s.grade from '\\d+')::int, 99) END, s.grade, s.section`, [userId, todayISO()]);
   if (!rows.length) return <Empty title="No classes yet" hint="Classes are built automatically from your students. Import your student list in the Students tab." />;
   return (
+    <>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 px-5 py-4">
+      <p className="text-sm text-violet-950"><b>Academic Planner:</b> AI-built schemes of work and lesson plans for any class, ready to download as PDF.</p>
+      <Link href="/dashboard/erp/planner" className="btn-primary btn-sm">Open planner →</Link>
+    </div>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map((r) => (
         <div key={`${r.grade}-${r.section}`} className="card p-5">
@@ -242,10 +248,11 @@ async function Academics({ userId }: { userId: string }) {
           <p className="mt-1 text-sm text-ink-900/60">{r.students} students</p>
           <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-900/45">30-day attendance</p>
           <p className="h-display text-2xl font-semibold">{r.att !== null ? `${r.att}%` : "—"}</p>
-          <a href="/dashboard/ai-teacher" className="mt-3 inline-block text-sm font-semibold text-ink-700 hover:underline">Plan lessons with AI Teacher →</a>
+          <a href={`/dashboard/erp/planner?grade=${encodeURIComponent(r.grade)}&section=${encodeURIComponent(r.section ?? "")}`} className="mt-3 inline-block text-sm font-semibold text-ink-700 hover:underline">Plan academics →</a>
         </div>
       ))}
     </div>
+    </>
   );
 }
 

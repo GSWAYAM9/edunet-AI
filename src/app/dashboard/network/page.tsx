@@ -63,9 +63,9 @@ async function Feed({ userId, name, image }: { userId: string; name: string; ima
       ) : posts.map((p) => (
         <article key={p.id} className="card p-5">
           <header className="flex items-center gap-3">
-            <Avatar name={p.name} image={p.image} />
+            <Link href={`/dashboard/people/${p.user_id}`}><Avatar name={p.name} image={p.image} /></Link>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{p.name}</p>
+              <Link href={`/dashboard/people/${p.user_id}`} className="text-sm font-semibold hover:underline">{p.name}</Link>
               <p className="truncate text-xs text-ink-900/55">{[p.designation, p.organization].filter(Boolean).join(" · ")} · {fmtDateTime(p.created_at)}</p>
             </div>
             {p.tag && <span className="chip">{p.tag}</span>}{p.moderation !== "ok" && <span className="chip bg-amber-50 text-amber-800">Under review</span>}
@@ -128,9 +128,9 @@ async function People({ userId, sp }: { userId: string; sp: { q?: string; role?:
           {people.map((p) => (
             <div key={p.id} className="card flex flex-col p-5">
               <div className="flex items-center gap-3">
-                <Avatar name={p.name} image={p.image} size={48} />
+                <Link href={`/dashboard/people/${p.id}`}><Avatar name={p.name} image={p.image} size={48} /></Link>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{p.name}</p>
+                  <Link href={`/dashboard/people/${p.id}`} className="block truncate font-semibold hover:underline">{p.name}</Link>
                   <p className="truncate text-xs text-ink-900/55">{p.designation}{p.organization ? ` · ${p.organization}` : ""}</p>
                 </div>
               </div>

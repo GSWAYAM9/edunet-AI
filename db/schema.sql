@@ -381,3 +381,38 @@ CREATE TABLE IF NOT EXISTS erp_plans (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS erp_plans_owner_idx ON erp_plans (owner_id, created_at DESC);
+
+-- Member profiles: uploaded photo / logo (kept in Postgres, served by /api/avatar/[id]),
+-- education and job experience (previous schools).
+CREATE TABLE IF NOT EXISTS user_photos (
+  user_id     TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,
+  data        BYTEA NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS profile_education (
+  id          SERIAL PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  institution TEXT NOT NULL,
+  degree      TEXT,
+  field       TEXT,
+  start_year  INT,
+  end_year    INT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS profile_education_user_idx ON profile_education (user_id);
+
+CREATE TABLE IF NOT EXISTS profile_experience (
+  id          SERIAL PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  school      TEXT NOT NULL,
+  role        TEXT NOT NULL,
+  location    TEXT,
+  start_year  INT,
+  end_year    INT,           -- NULL = present
+  current     BOOLEAN NOT NULL DEFAULT false,
+  description TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS profile_experience_user_idx ON profile_experience (user_id);

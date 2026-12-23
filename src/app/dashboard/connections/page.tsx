@@ -15,9 +15,9 @@ function PersonCard({ p, following, reasons, score }: { p: Person; following: bo
   return (
     <div className="card flex flex-col p-5">
       <div className="flex items-center gap-3">
-        <Avatar name={p.name} image={p.image} size={46} />
+        <Link href={`/dashboard/people/${p.id}`}><Avatar name={p.name} image={p.image} size={46} /></Link>
         <div className="min-w-0">
-          <p className="truncate font-semibold">{p.name}</p>
+          <Link href={`/dashboard/people/${p.id}`} className="block truncate font-semibold hover:underline">{p.name}</Link>
           <p className="truncate text-xs text-ink-900/55">{[p.designation, p.organization].filter(Boolean).join(" · ") || "Member"}</p>
           <p className="truncate text-xs text-ink-900/45">{[p.city, p.country].filter(Boolean).join(", ")}</p>
         </div>

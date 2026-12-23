@@ -63,11 +63,13 @@ export function Sidebar({ user, isAdmin = false, unread = 0 }: { user: U; isAdmi
         </div>
       </nav>
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/5 p-3">
-        <Avatar name={user.name} image={user.image} size={36} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-          <p className="truncate text-xs text-white/50">{roleLabel}{user.organization ? ` · ${user.organization}` : ""}</p>
-        </div>
+        <Link href="/dashboard/profile" className="flex min-w-0 flex-1 items-center gap-3" title="My profile">
+          <Avatar name={user.name} image={user.image} size={36} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+            <p className="truncate text-xs text-white/50">{roleLabel}{user.organization ? ` · ${user.organization}` : ""}</p>
+          </div>
+        </Link>
         <button onClick={logout} title="Sign out" className="rounded-lg p-1.5 text-white/50 hover:bg-white/10 hover:text-white"><LogOut size={16} /></button>
       </div>
     </div>

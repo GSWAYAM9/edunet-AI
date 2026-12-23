@@ -1,16 +1,20 @@
 import { Settings } from "lucide-react";
 import { requireUser } from "@/lib/session";
-import { PageHeader } from "@/components/ui";
 import { ProfileForm } from "@/components/ProfileForm";
+import { ProfileView } from "@/components/profile/ProfileView";
 
-export const metadata = { title: "Profile – Principals Connect AI" };
+export const metadata = { title: "My profile – EduConnect" };
 
 export default async function ProfilePage() {
   const u = await requireUser();
   return (
-    <>
-      <PageHeader icon={Settings} title={u.role === "vendor" ? "Company Profile" : "Profile & settings"} subtitle={`Signed in as ${u.email}. Your profile helps the AI assistant and other members find you.`} />
-      <div className="card max-w-3xl p-6"><ProfileForm initial={u} mode="edit" /></div>
-    </>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <ProfileView userId={u.id} viewerId={u.id} />
+      <section className="card p-6 sm:p-8">
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-bold"><Settings size={18} /> {u.role === "vendor" ? "Company details" : "Profile details"}</h2>
+        <p className="mb-5 text-xs text-ink-900/50">Signed in as {u.email}. Your position, school, board and experience shown above come from here, and help the AI match you with jobs, people and vendors.</p>
+        <ProfileForm initial={u} mode="edit" />
+      </section>
+    </div>
   );
 }

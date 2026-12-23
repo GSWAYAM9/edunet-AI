@@ -24,7 +24,7 @@ export function ProfileForm({ initial, mode }: { initial: Initial; mode: "onboar
     designation: initial.designation ?? "", organization: initial.organization ?? "", board: initial.board ?? "",
     schoolType: initial.schoolType ?? "", experienceYears: initial.experienceYears?.toString() ?? "",
     studentStrength: initial.studentStrength?.toString() ?? "", vendorCategory: initial.vendorCategory ?? "",
-    website: initial.website ?? "", bio: initial.bio ?? "",
+    website: initial.website ?? "", bio: mode === "edit" ? "" : initial.bio ?? "", // in edit mode the description is edited under About
     interests: initial.interests ? initial.interests.split(",").map((s) => s.trim()).filter(Boolean) : [],
   });
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +84,7 @@ export function ProfileForm({ initial, mode }: { initial: Initial; mode: "onboar
           <input className="input" value={basic.city} onChange={(e) => setBasic({ ...basic, city: e.target.value })} />
         </div>
       </div>
-      <ProfileFields value={profile} onChange={setProfile} />
+      <ProfileFields value={profile} onChange={setProfile} hideBio={mode === "edit"} />
       {error && <p className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
       {saved && <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700"><Check size={16} /> Profile saved</p>}
       <button className="btn-primary px-6" disabled={loading}>

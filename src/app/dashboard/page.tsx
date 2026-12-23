@@ -120,7 +120,7 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
                 <li key={p.id} className="flex items-center gap-3">
                   <Avatar name={p.name ?? "?"} image={(p as { image?: string | null }).image} size={38} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{p.name}</p>
+                    <Link href={`/dashboard/people/${p.id}`} className="block truncate text-sm font-semibold hover:underline">{p.name}</Link>
                     <p className="truncate text-xs text-ink-900/55">{p.reasons[0] ?? p.designation}</p>
                   </div>
                   <form action={toggleFollow}><input type="hidden" name="userId" value={p.id} /><SubmitButton className="btn-ghost btn-sm">Connect</SubmitButton></form>
@@ -243,7 +243,7 @@ async function VendorHome({ u }: { u: U }) {
               {people.map((p) => (
                 <li key={p.id} className="flex items-center gap-3">
                   <Avatar name={p.name ?? "?"} image={(p as { image?: string | null }).image} size={38} />
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{p.name}</p><p className="truncate text-xs text-ink-900/55">{p.reasons[0] ?? p.organization}</p></div>
+                  <div className="min-w-0 flex-1"><Link href={`/dashboard/people/${p.id}`} className="block truncate text-sm font-semibold hover:underline">{p.name}</Link><p className="truncate text-xs text-ink-900/55">{p.reasons[0] ?? p.organization}</p></div>
                   <form action={toggleFollow}><input type="hidden" name="userId" value={p.id} /><SubmitButton className="btn-ghost btn-sm">Connect</SubmitButton></form>
                 </li>
               ))}

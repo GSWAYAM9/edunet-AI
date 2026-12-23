@@ -167,7 +167,7 @@ async function Posted({ userId }: { userId: string }) {
                 {list.map((a) => (
                   <li key={a.app_id} className="flex flex-wrap items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">{a.name} <span className="font-normal text-ink-900/55">· {a.email}</span></p>
+                      <p className="text-sm font-semibold"><Link href={`/dashboard/people/${a.user_id}`} className="hover:underline">{a.name}</Link> <span className="font-normal text-ink-900/55">· {a.email}</span></p>
                       <p className="text-xs text-ink-900/55">{[a.designation, a.organization, a.exp ? `${a.exp} yrs` : null].filter(Boolean).join(" · ")}</p>
                       {a.cover_note && <p className="mt-1 text-sm text-ink-900/70">“{a.cover_note}”</p>}
                     </div>
@@ -190,7 +190,7 @@ async function Posted({ userId }: { userId: string }) {
                     <li key={c.id} className="flex flex-wrap items-center gap-3">
                       <Avatar name={c.name ?? "?"} size={32} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold">{c.name} <span className="font-normal text-ink-900/55">· {[c.designation, c.organization].filter(Boolean).join(", ")}</span></p>
+                        <p className="text-sm font-semibold"><Link href={`/dashboard/people/${c.id}`} className="hover:underline">{c.name}</Link> <span className="font-normal text-ink-900/55">· {[c.designation, c.organization].filter(Boolean).join(", ")}</span></p>
                         <p className="text-xs text-ink-900/55">{c.score}% match · {c.reasons.join(" · ")}</p>
                       </div>
                       <Link href={`/dashboard/network?tab=messages&with=${c.id}`} className="btn-ghost btn-sm">Invite to apply</Link>

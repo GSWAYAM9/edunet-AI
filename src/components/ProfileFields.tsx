@@ -53,7 +53,7 @@ export function validateProfile(p: Profile): string | null {
   return null;
 }
 
-export function ProfileFields({ value, onChange }: { value: Profile; onChange: (p: Profile) => void }) {
+export function ProfileFields({ value, onChange, hideBio = false }: { value: Profile; onChange: (p: Profile) => void; hideBio?: boolean }) {
   const set = (k: keyof Profile, v: string | string[]) => onChange({ ...value, [k]: v });
   const isVendor = value.role === "vendor";
   const isSchoolSide = value.role === "principal" || value.role === "school";
@@ -123,11 +123,11 @@ export function ProfileFields({ value, onChange }: { value: Profile; onChange: (
         </div>
       )}
 
-      <div className="sm:col-span-2">
+      {!hideBio && <div className="sm:col-span-2">
         <label className="label">{isVendor ? "What do you offer schools?" : "Short bio"}</label>
         <textarea className="input min-h-24" value={value.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600}
           placeholder={isVendor ? "Products, services, regions you serve…" : "Your experience, achievements and what you're looking for…"} />
-      </div>
+      </div>}
 
       <div className="sm:col-span-2">
         <label className="label">I&apos;m interested in</label>

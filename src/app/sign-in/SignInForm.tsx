@@ -21,7 +21,12 @@ export default function SignInForm({ googleEnabled, justReset = false, oauthErro
     setLoading(true);
     const { error } = await signIn.email({ email: email.trim().toLowerCase(), password, rememberMe: remember });
     setLoading(false);
-    if (error) return setError(error.message ?? "Invalid email or password.");
+    if (error) {
+      const m = error.message ?? "";
+      return setError(/invalid|incorrect|not found|credential/i.test(m) || error.status === 401
+        ? "Wrong email or password. If you created your account with Google, use “Continue with Google” instead."
+        : error.status === 429 ? "Too many attempts. Please wait a minute and try again." : m || "Couldn't sign you in. Please try again.");
+    }
     router.push("/dashboard");
     router.refresh();
   }
@@ -33,7 +38,7 @@ export default function SignInForm({ googleEnabled, justReset = false, oauthErro
       {oauthError && (
         <p className="mt-4 rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
           {oauthError === "account_not_linked"
-            ? "This email is already registered with a password but hasn't been verified yet. Sign in with your password, verify your email from the banner on your dashboard, and Google sign-in will then work."
+            ? "This email is already registered with a password. Please sign in below with your email and password."
             : "Google sign-in didn't complete. Please try again, or sign in with your email and password."}
         </p>
       )}
@@ -62,7 +67,6 @@ export default function SignInForm({ googleEnabled, justReset = false, oauthErro
           <label className="flex items-center gap-2 text-sm text-ink-900/70">
             <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Keep me signed in
           </label>
-          <Link href="/forgot-password" className="text-sm font-semibold text-ink-700 hover:underline">Forgot password?</Link>
         </div>
         {error && <p className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
         <button className="btn-primary w-full py-3" disabled={loading}>

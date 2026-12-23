@@ -4,15 +4,14 @@ import { dash } from "@better-auth/infra";
 import { pool } from "./db";
 
 const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-const passwordEnabled = process.env.ALLOW_PASSWORD_AUTH === "true";
+// Email + password sign-in is on unless DISABLE_PASSWORD_AUTH=true.
+const passwordEnabled = process.env.DISABLE_PASSWORD_AUTH !== "true";
 
 export const auth = betterAuth({
   appName: "Principals Connect AI",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
-  // Members sign in with Google only. Email + password can be switched on for local testing
-  // with ALLOW_PASSWORD_AUTH=true (never set it in production).
   emailAndPassword: {
     enabled: passwordEnabled,
     minPasswordLength: 8,

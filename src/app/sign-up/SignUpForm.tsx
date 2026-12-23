@@ -62,7 +62,9 @@ export default function SignUpForm({ googleEnabled }: { googleEnabled: boolean }
     });
     setLoading(false);
     if (error) {
-      setError(error.message ?? "Could not create your account.");
+      setError(/exist/i.test(error.message ?? "")
+        ? "An account with this email already exists. Sign in instead (use “Continue with Google” if you signed up with Google)."
+        : error.status === 429 ? "Too many attempts. Please wait a minute and try again." : error.message ?? "Could not create your account.");
       if (/exist/i.test(error.message ?? "")) setStep(1);
       return;
     }

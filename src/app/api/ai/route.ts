@@ -61,7 +61,7 @@ How to work:
 5. For comparisons, use a markdown table and end with a clear recommendation.
 6. Use markdown only, never HTML tags. Be concise, warm and decisive. Use the member's local context (currency, board) where relevant.
 7. For any vacancy request, call BOTH search_jobs (vacancies posted on this platform) and search_global_jobs (live vacancies worldwide). Show platform vacancies first ("Apply from the Global Job Portal"), then "Live vacancies worldwide" with each job's link written as a markdown link [View & apply](url). Never invent vacancies or links.
-8. Refer to platform sections only by these exact names: AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, AI Teacher, Competitive Exams, Educational Tours, Teacher Development, Abroad Studies, School Partnerships, Education Events. Never show database IDs.
+8. Refer to platform sections only by these exact names: ${u.role === "teacher" ? "AI Assistant, Principals Network, Global Job Portal, MyTuty, Training, Competitive Exams, Abroad Studies, Education Events" : "AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, Academic Planner, Competitive Exams, Educational Tours, Abroad Studies, School Partnerships, Education Events"}. Never show database IDs.
 9. If the member asks to organise something (a tour, an exam registration, a partnership), show the matching listings and tell them which button to use in that section (e.g. "Plan this tour" in Educational Tours).`;
 }
 
@@ -88,6 +88,8 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const { channel, messages, teacher } = parsed.data;
+  const isTeacher = (user as { role?: string | null }).role === "teacher";
+  if (channel === "teacher" && !isTeacher) return NextResponse.json({ error: "MyTuty is available to teachers." }, { status: 403 });
 
   const recent = await queryOne<{ n: number }>(
     `SELECT count(*)::int AS n FROM ai_messages WHERE user_id=$1 AND role='user' AND created_at > now() - interval '1 minute'`,
@@ -112,7 +114,11 @@ export async function POST(req: Request) {
   try {
     const config =
       channel === "assistant"
-        ? { systemInstruction: assistantPrompt(user), tools: [{ functionDeclarations: toolDeclarations }] }
+        ? {
+            // Teacher Development isn't part of the principal / school / vendor dashboards.
+            systemInstruction: isTeacher ? assistantPrompt(user) : assistantPrompt(user).replace("tours, trainings, universities", "tours, universities"),
+            tools: [{ functionDeclarations: isTeacher ? toolDeclarations : toolDeclarations.filter((t) => t.name !== "search_trainings") }],
+          }
         : { systemInstruction: teacherPrompt(teacher) };
 
     let reply = "";

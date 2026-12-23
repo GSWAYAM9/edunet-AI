@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Briefcase, CalendarDays, ClipboardCheck, GraduationCap, Megaphone, Sparkles, Trophy, Users } from "lucide-react";
+import { ArrowRight, Briefcase, CalendarDays, CalendarRange, ClipboardCheck, GraduationCap, Megaphone, Sparkles, Trophy, Users } from "lucide-react";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { educationFor, jobsMatchingMember, marketingTargets, suggestConnections, vendorCategories } from "@/lib/matching";
@@ -63,7 +63,7 @@ export default async function Home() {
 }
 
 async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) {
-  const [c, jobs, people, edu, apps] = await Promise.all([
+  const [c, jobs, people, edu, apps, plans] = await Promise.all([
     queryOne<{ following: number; followers: number; applications: number; posted: number; applicants: number; quotes: number; unread: number }>(
       `SELECT (SELECT count(*) FROM follows WHERE follower_id=$1)::int AS following,
               (SELECT count(*) FROM follows WHERE following_id=$1)::int AS followers,
@@ -78,6 +78,9 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
     kind === "teacher"
       ? query<{ title: string; school_name: string; status: string }>(`SELECT j.title, j.school_name, a.status FROM job_applications a JOIN jobs j ON j.id=a.job_id WHERE a.user_id=$1 ORDER BY a.created_at DESC LIMIT 4`, [u.id])
       : Promise.resolve([]),
+    kind === "principal"
+      ? query<{ id: number; title: string; kind: string; created_at: string }>(`SELECT id, title, kind, created_at FROM erp_plans WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 4`, [u.id])
+      : Promise.resolve([] as { id: number; title: string; kind: string; created_at: string }[]),
   ]);
   return (
     <>
@@ -159,7 +162,8 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
-        <Card title="✨ Courses recommended for you" icon={GraduationCap} href="/dashboard/training" cta={kind === "teacher" ? "All training" : "Teacher development"}>
+        {kind === "teacher" ? (
+        <Card title="✨ Courses recommended for you" icon={GraduationCap} href="/dashboard/training" cta="All training">
           {edu.courses.length === 0 ? <Muted>Recommendations appear as programmes are published. Add your subject to your profile for better picks.</Muted> : (
             <ul className="space-y-3">
               {edu.courses.slice(0, 4).map((t) => (
@@ -168,6 +172,17 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
             </ul>
           )}
         </Card>
+        ) : (
+          <Card title="✨ Academic plans" icon={CalendarRange} href="/dashboard/erp/planner" cta="Open Academic Planner">
+            {plans.length === 0 ? <Muted>Create AI schemes of work and lesson plans for any class, ready to download as PDF.</Muted> : (
+              <ul className="space-y-3">
+                {plans.map((pl) => (
+                  <li key={pl.id}><Link href={`/dashboard/erp/planner/${pl.id}`} className="-m-2 block rounded-xl p-2 hover:bg-paper"><p className="text-sm font-semibold">{pl.title}</p><p className="text-xs text-ink-900/55">{pl.kind === "lessons" ? "Lesson plans" : "Scheme of work"} · {fmtDate(pl.created_at)}</p></Link></li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
         <Card title="✨ Competitions for your students" icon={Trophy} href="/dashboard/exams" cta="All competitive exams">
           {edu.competitions.length === 0 ? <Muted>No upcoming competitions published yet.</Muted> : (
             <ul className="space-y-3">

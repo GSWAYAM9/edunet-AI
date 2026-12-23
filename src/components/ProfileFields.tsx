@@ -132,7 +132,7 @@ export function ProfileFields({ value, onChange, hideBio = false }: { value: Pro
       <div className="sm:col-span-2">
         <label className="label">I&apos;m interested in</label>
         <div className="flex flex-wrap gap-2">
-          {MODULES.filter((m) => m.slug !== "assistant").map((m) => {
+          {MODULES.filter((m) => m.slug !== "assistant" && (value.role === "teacher" || !["ai-teacher", "training"].includes(m.slug))).map((m) => {
             const on = value.interests.includes(m.slug);
             return (
               <button type="button" key={m.slug} onClick={() => toggleInterest(m.slug)}

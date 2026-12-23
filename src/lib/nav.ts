@@ -1,7 +1,7 @@
 import {
   Home, UserRound, SquarePen, Sparkles, Briefcase, FilePlus2, ClipboardList, Users, MessageSquare, Bell, Store, CalendarDays,
-  School, GraduationCap, BookOpen, Building2, Package, Tag, Gift, ClipboardCheck, FileText, Megaphone, Brain, Trophy, Plane,
-  Award, Handshake, Globe, type LucideIcon,
+  School, GraduationCap, BookOpen, Building2, Package, Tag, Gift, ClipboardCheck, FileText, Megaphone, Trophy, Plane,
+  Handshake, Globe, type LucideIcon,
 } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; ai?: boolean; badge?: "notifications" };
@@ -63,10 +63,8 @@ const more: Record<string, NavItem[]> = {
     common.assistant,
     { href: "/dashboard/requirements", label: "School Requirements", icon: ClipboardCheck },
     { href: "/dashboard/jobs?tab=worldwide", label: "Worldwide Jobs", icon: Globe },
-    { href: "/dashboard/ai-teacher", label: "AI Teacher", icon: Brain },
     { href: "/dashboard/exams", label: "Competitive Exams", icon: Trophy },
     { href: "/dashboard/tours", label: "Educational Tours", icon: Plane },
-    { href: "/dashboard/training", label: "Teacher Development", icon: Award },
     { href: "/dashboard/abroad", label: "Abroad Studies", icon: GraduationCap },
     { href: "/dashboard/partnerships", label: "School Partnerships", icon: Handshake },
   ],

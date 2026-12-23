@@ -1,15 +1,18 @@
 import { Award, BadgeCheck } from "lucide-react";
 import { query } from "@/lib/db";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { Empty, FilterBar, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { toggleEnrollment } from "../actions";
 
-export const metadata = { title: "Teacher Development – Principals Connect AI" };
+export const metadata = { title: "Training – EduConnect" };
 
 export default async function TrainingPage({ searchParams }: { searchParams: Promise<{ audience?: string; q?: string }> }) {
   const sp = await searchParams;
   const u = await requireUser();
+  // Training is a teacher feature; the principal dashboard doesn't include Teacher Development.
+  if (u.role !== "teacher") redirect("/dashboard");
   const params: unknown[] = [u.id];
   const where: string[] = [];
   if (sp.audience) { params.push(sp.audience); where.push(`audience = $${params.length}`); }

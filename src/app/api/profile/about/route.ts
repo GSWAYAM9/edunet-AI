@@ -43,7 +43,8 @@ Facts (use only these; never invent awards, numbers, results, schools or degrees
 ${facts}
 
 Rules: first person, ${tone} tone, 70–110 words, 2 short paragraphs, plain text (no markdown, emojis, hashtags or headings).
-Open with who they are and their current role, then their leadership/teaching focus and experience, then what they want to connect about on the network.`,
+Open with who they are and their current role, then their leadership/teaching focus and experience, then what they want to connect about on the network.
+For that last part, pick at most three of their interests that suit their role and describe them in natural words (e.g. "school partnerships and teacher development"); never list platform modules or menu names.`,
       config: { abortSignal: AbortSignal.timeout(25_000), temperature: 0.6, maxOutputTokens: 600 },
     });
     const text = (res.text ?? "").replace(/<[^>]+>/g, "").replace(/[*#]+/g, "").trim().slice(0, 1500);

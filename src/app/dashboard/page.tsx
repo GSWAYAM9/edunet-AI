@@ -6,6 +6,7 @@ import { educationFor, jobsMatchingMember, marketingTargets, suggestConnections,
 import { Avatar, Stat, TZ, fmtDate, fmtDateTime, fmtDay, fmtMon } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { toggleFollow } from "./actions";
+import { HomeProfileCard } from "@/components/profile/HomeProfileCard";
 
 export const metadata = { title: "Home – Principals Connect AI" };
 
@@ -40,7 +41,9 @@ export default async function Home() {
   }[kind];
 
   return (
-    <div className="space-y-8">
+    <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside className="lg:sticky lg:top-24"><HomeProfileCard u={u} /></aside>
+      <div className="min-w-0 space-y-6">
       <section className="relative overflow-hidden rounded-3xl bg-ink-900 p-7 text-white sm:p-9">
         <div className="grain absolute inset-0" />
         <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gold-500/20 blur-3xl" />
@@ -58,6 +61,7 @@ export default async function Home() {
         </div>
       </section>
       {kind === "vendor" ? <VendorHome u={u} /> : <MemberHome u={u} kind={kind} />}
+      </div>
     </div>
   );
 }
@@ -100,7 +104,7 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
         <Stat label="Unread messages" value={c?.unread ?? 0} />
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-3">
+      <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card title="✨ Jobs that match you" icon={Briefcase} href="/dashboard/jobs/matches" cta="All matches & live vacancies">
           {jobs.length === 0 ? <Muted>No matching vacancies on the network yet. Live worldwide vacancies are on the matches page.</Muted> : (
             <ul className="space-y-3">
@@ -161,7 +165,7 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
         )}
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
+      <section className="grid gap-6 md:grid-cols-2">
         {kind === "teacher" ? (
         <Card title="✨ Courses recommended for you" icon={GraduationCap} href="/dashboard/training" cta="All training">
           {edu.courses.length === 0 ? <Muted>Recommendations appear as programmes are published. Add your subject to your profile for better picks.</Muted> : (
@@ -228,7 +232,7 @@ async function VendorHome({ u }: { u: U }) {
         <Stat label="Leads" value={(c?.leads ?? 0) + (c?.claims ?? 0)} hint={`${c?.claims ?? 0} free-item requests waiting`} />
         <Stat label="Unread messages" value={c?.unread ?? 0} />
       </section>
-      <section className="grid gap-6 lg:grid-cols-3">
+      <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card title="✨ School requirements for you" icon={ClipboardCheck} href="/dashboard/requirements" cta="Quote on requirements">
           {reqs.length === 0 ? <Muted>No open requirements right now. You&apos;ll be notified when one matches.</Muted> : (
             <ul className="space-y-3">

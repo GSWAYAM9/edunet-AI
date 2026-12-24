@@ -82,6 +82,43 @@ const more: Record<string, NavItem[]> = {
   ],
 };
 
+/** The LinkedIn-style top bar: a few primary destinations per role (everything else is in the grid menu). */
+const top: Record<string, NavItem[]> = {
+  principal: [
+    common.home,
+    { href: "/dashboard/connections", label: "My Network", icon: Users, ai: true },
+    { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase },
+    common.messaging,
+    common.notifications,
+    { href: "/dashboard/erp", label: "My School", icon: School },
+  ],
+  teacher: [
+    common.home,
+    { href: "/dashboard/connections", label: "My Network", icon: Users, ai: true },
+    { href: "/dashboard/jobs/matches", label: "Jobs", icon: Briefcase, ai: true },
+    common.messaging,
+    common.notifications,
+    { href: "/dashboard/ai-teacher", label: "MyTuty", icon: BookOpen, ai: true },
+  ],
+  vendor: [
+    common.home,
+    { href: "/dashboard/connections", label: "My Network", icon: Users, ai: true },
+    { href: "/dashboard/requirements", label: "Requirements", icon: ClipboardCheck, ai: true },
+    common.messaging,
+    common.notifications,
+    { href: "/dashboard/vendor/marketing", label: "Reach Schools", icon: Megaphone, ai: true },
+  ],
+};
+
+export function topNavFor(role: string | null | undefined) {
+  const { main, more, kind } = navFor(role);
+  const primary = top[kind];
+  const taken = new Set(primary.map((i) => i.href));
+  // Grid menu: every other destination of this role, without duplicates.
+  const rest = [...main, ...more].filter((i, idx, all) => !taken.has(i.href) && i.href !== "/dashboard/profile" && all.findIndex((x) => x.href === i.href) === idx);
+  return { primary, rest, kind, all: [...main, ...more] };
+}
+
 export function navFor(role: string | null | undefined) {
   const r = role === "teacher" ? "teacher" : role === "vendor" ? "vendor" : "principal";
   return { main: r === "teacher" ? teacher : r === "vendor" ? vendor : principal, more: more[r], kind: r };

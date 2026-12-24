@@ -39,7 +39,7 @@ export default function PrivacyPage() {
       <h2>What other members can see</h2>
       <p>
         Your name, account type, designation, organisation, location, board, experience and bio are visible to signed-in
-        members. Your email is shared only with the schools, vendors or members you apply to or send a request to, and your contact details with the platform team when you send a tour or study-abroad enquiry.
+        members. Your email is shared only with the schools, vendors or members you apply to or send a request to, and your contact details with the platform team when you send a tour enquiry.
         School ERP records are never shown to other members.
       </p>
 

@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS vendor_listings (
 CREATE TABLE IF NOT EXISTS enquiries (
   id          SERIAL PRIMARY KEY,
   user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-  item_type   TEXT NOT NULL,     -- quote | tour | abroad | partnership
+  item_type   TEXT NOT NULL,     -- quote | tour | partnership
   item_id     INT  NOT NULL,
   details     TEXT,
   meta        JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -186,17 +186,6 @@ CREATE TABLE IF NOT EXISTS trainings (
   description    TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS universities (
-  id           SERIAL PRIMARY KEY,
-  name         TEXT NOT NULL,
-  country      TEXT NOT NULL,
-  programs     TEXT NOT NULL,
-  intake       TEXT,
-  tuition      TEXT,
-  ranking      TEXT,
-  description  TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS partnerships (
   id           SERIAL PRIMARY KEY,
   user_id      TEXT REFERENCES "user"(id) ON DELETE SET NULL,
@@ -236,11 +225,10 @@ CREATE INDEX IF NOT EXISTS ai_messages_user_idx ON ai_messages (user_id, channel
 ALTER TABLE exams        ADD COLUMN IF NOT EXISTS link TEXT;
 ALTER TABLE tours        ADD COLUMN IF NOT EXISTS link TEXT;
 ALTER TABLE trainings    ADD COLUMN IF NOT EXISTS link TEXT;
-ALTER TABLE universities ADD COLUMN IF NOT EXISTS link TEXT;
 ALTER TABLE events       ADD COLUMN IF NOT EXISTS link TEXT;
 ALTER TABLE exams        ALTER COLUMN exam_date DROP NOT NULL;
 
--- Status for enquiries handled by the platform team (tours, abroad counselling).
+-- Status for enquiries handled by the platform team (tours).
 CREATE INDEX IF NOT EXISTS enquiries_type_idx ON enquiries (item_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS enrollments_type_idx ON enrollments (item_type, item_id);
 
@@ -416,3 +404,17 @@ CREATE TABLE IF NOT EXISTS profile_experience (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS profile_experience_user_idx ON profile_experience (user_id);
+
+-- Abroad Studies was removed from the platform (Dec 2026): drop its table, its counselling enquiries
+-- and the "abroad" interest from member profiles. Runs once, guarded by app_meta.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_meta WHERE key = 'abroad_studies_removed') THEN
+    DELETE FROM enquiries WHERE item_type = 'abroad';
+    DROP TABLE IF EXISTS universities;
+    UPDATE "user"
+       SET interests = NULLIF(array_to_string(array_remove(string_to_array(regexp_replace(interests, '\s+', '', 'g'), ','), 'abroad'), ', '), '')
+     WHERE interests ~ '(^|,)\s*abroad\s*(,|$)';
+    INSERT INTO app_meta (key) VALUES ('abroad_studies_removed') ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;

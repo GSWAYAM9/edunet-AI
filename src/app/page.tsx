@@ -73,7 +73,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             </div>
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-8">
               {[
-                ["11", "Integrated modules"],
+                [String(MODULES.filter((m) => m.slug !== "assistant").length), "Integrated modules"],
                 ["24/7", "AI assistant for every principal"],
                 ["Global", "Schools, jobs & vendors"],
               ].map(([k, v]) => (

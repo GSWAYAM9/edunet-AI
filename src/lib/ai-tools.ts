@@ -124,11 +124,6 @@ export const toolDeclarations: FunctionDeclaration[] = [
     parametersJsonSchema: S({ audience: t("Principals | Teachers | Admin staff"), keywords: t("Free text") }),
   },
   {
-    name: "search_universities",
-    description: "Find universities abroad for student admissions.",
-    parametersJsonSchema: S({ country: t("Country"), keywords: t("Programme e.g. Engineering, Medicine") }),
-  },
-  {
     name: "search_events",
     description: "Find upcoming conferences, webinars and workshops.",
     parametersJsonSchema: S({ kind: t("Conference | Webinar | Workshop"), keywords: t("Free text") }),
@@ -229,11 +224,6 @@ export async function runTool(name: string, args: Args, userId: string): Promise
       w.ilike("audience", str(args.audience));
       w.keywords(["title", "description", "provider"], str(args.keywords));
       return query(`SELECT id, title, provider, audience, format, duration, certification, price, description FROM trainings ${w} LIMIT 10`, w.params);
-    }
-    case "search_universities": {
-      w.ilike("country", country(args.country));
-      w.keywords(["name", "programs", "description"], str(args.keywords));
-      return query(`SELECT id, name, country, programs, intake, tuition, ranking FROM universities ${w} LIMIT 10`, w.params);
     }
     case "search_events": {
       w.raw("moderation = 'ok'");

@@ -23,7 +23,7 @@ type SpeechRec = {
 const TOOL_LABELS: Record<string, string> = {
   search_people: "Members", search_jobs: "Job Portal", search_vendors: "Vendor Marketplace",
   search_partnerships: "Partnerships", search_exams: "Exams", search_tours: "Tours", search_trainings: "Training",
-  search_universities: "Abroad Studies", search_events: "Events", get_my_school_stats: "School ERP",
+  search_events: "Events", get_my_school_stats: "School ERP",
 };
 
 export function ChatPanel({ channel, suggestions, initialQuery, placeholder, context, emptyTitle }: {

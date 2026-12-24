@@ -70,16 +70,6 @@ export async function addTraining(fd: FormData) {
   done("training");
 }
 
-export async function addUniversity(fd: FormData) {
-  await requireAdmin();
-  await query(
-    `INSERT INTO universities (name, country, programs, intake, tuition, ranking, description, link) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [req(fd, "name", 160), req(fd, "country", 60), req(fd, "programs", 300), s(fd, "intake", 60) || null,
-     s(fd, "tuition", 120) || null, s(fd, "ranking", 60) || null, req(fd, "description", 2000), url(fd)],
-  );
-  done("abroad");
-}
-
 export async function addEvent(fd: FormData) {
   const u = await requireAdmin();
   const when = new Date(req(fd, "starts_at", 40));
@@ -95,7 +85,6 @@ const DELETABLE: Record<string, { table: string; path: string }> = {
   exam: { table: "exams", path: "exams" },
   tour: { table: "tours", path: "tours" },
   training: { table: "trainings", path: "training" },
-  university: { table: "universities", path: "abroad" },
   event: { table: "events", path: "events" },
   job: { table: "jobs", path: "jobs" },
   vendor: { table: "vendor_listings", path: "vendors" },
@@ -105,7 +94,7 @@ const DELETABLE: Record<string, { table: string; path: string }> = {
   offer: { table: "vendor_offers", path: "vendors" },
   free: { table: "free_items", path: "vendors" },
 };
-const ENQUIRY_TYPE: Record<string, string> = { tour: "tour", university: "abroad", vendor: "quote", partnership: "partnership" };
+const ENQUIRY_TYPE: Record<string, string> = { tour: "tour", vendor: "quote", partnership: "partnership" };
 const ENROLL_TYPE: Record<string, string> = { exam: "exam", training: "training", event: "event" };
 
 /** Removes any listing (also used for moderation of user content). */
@@ -125,10 +114,9 @@ export async function setEnquiryStatus(fd: FormData) {
   await requireAdmin();
   const status = req(fd, "status", 20);
   if (!["open", "contacted", "closed"].includes(status)) throw new Error("Bad status");
-  await query(`UPDATE enquiries SET status=$1 WHERE id=$2 AND item_type IN ('tour','abroad')`, [status, id(fd)]);
+  await query(`UPDATE enquiries SET status=$1 WHERE id=$2 AND item_type='tour'`, [status, id(fd)]);
   revalidatePath("/dashboard/admin");
   revalidatePath("/dashboard/tours");
-  revalidatePath("/dashboard/abroad");
 }
 
 /** Approves content the Content Moderation AI held for review, and tells the author. */

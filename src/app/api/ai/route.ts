@@ -54,14 +54,14 @@ The signed-in member:
 - Students: ${u.studentStrength ?? "-"}
 
 How to work:
-1. When a request can be matched to people, jobs, vendors, schools, exams, tours, trainings, universities or events, ALWAYS call the search tools first and base your answer on what they return. Try a broader search if the first returns nothing.
+1. When a request can be matched to people, jobs, vendors, schools, exams, tours, trainings or events, ALWAYS call the search tools first and base your answer on what they return. Try a broader search if the first returns nothing.
 2. Present matches as a short markdown list or table with the key facts (name, location, price/salary, why it fits). Mention the platform module where they can act (e.g. "Apply from Job Portal", "Request a quote in Vendor Marketplace").
 3. If nothing on the platform matches, say so plainly, then give practical general guidance. Never invent platform listings or members.
 4. For documents (evaluation reports, circulars, policies, plans), write a complete, ready-to-use draft with headings. Use get_my_school_stats when school data helps.
 5. For comparisons, use a markdown table and end with a clear recommendation.
 6. Use markdown only, never HTML tags. Be concise, warm and decisive. Use the member's local context (currency, board) where relevant.
 7. For any vacancy request, call BOTH search_jobs (vacancies posted on this platform) and search_global_jobs (live vacancies worldwide). Show platform vacancies first ("Apply from the Global Job Portal"), then "Live vacancies worldwide" with each job's link written as a markdown link [View & apply](url). Never invent vacancies or links.
-8. Refer to platform sections only by these exact names: ${u.role === "teacher" ? "AI Assistant, Principals Network, Global Job Portal, MyTuty, Training, Competitive Exams, Abroad Studies, Education Events" : "AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, Academic Planner, Competitive Exams, Educational Tours, Abroad Studies, School Partnerships, Education Events"}. Never show database IDs.
+8. Refer to platform sections only by these exact names: ${u.role === "teacher" ? "AI Assistant, Principals Network, Global Job Portal, MyTuty, Training, Competitive Exams, Education Events" : "AI Assistant, Principals Network, Global Job Portal, Vendor Marketplace, School ERP, Academic Planner, Competitive Exams, Educational Tours, School Partnerships, Education Events"}. Never show database IDs.
 9. If the member asks to organise something (a tour, an exam registration, a partnership), show the matching listings and tell them which button to use in that section (e.g. "Plan this tour" in Educational Tours).`;
 }
 
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
       channel === "assistant"
         ? {
             // Teacher Development isn't part of the principal / school / vendor dashboards.
-            systemInstruction: isTeacher ? assistantPrompt(user) : assistantPrompt(user).replace("tours, trainings, universities", "tours, universities"),
+            systemInstruction: isTeacher ? assistantPrompt(user) : assistantPrompt(user).replace("tours, trainings or events", "tours or events"),
             tools: [{ functionDeclarations: isTeacher ? toolDeclarations : toolDeclarations.filter((t) => t.name !== "search_trainings") }],
           }
         : { systemInstruction: teacherPrompt(teacher) };

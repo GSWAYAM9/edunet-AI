@@ -182,11 +182,11 @@ export async function deleteListing(fd: FormData) {
   revalidatePath("/dashboard/vendors");
 }
 
-/** Generic enquiry: quote | tour | abroad | partnership */
+/** Generic enquiry: quote | tour | partnership */
 export async function createEnquiry(fd: FormData) {
   const u = await requireUser();
   const type = req(fd, "item_type", 20);
-  if (!["quote", "tour", "abroad", "partnership"].includes(type)) throw new Error("Bad type");
+  if (!["quote", "tour", "partnership"].includes(type)) throw new Error("Bad type");
   const meta: Record<string, string> = {};
   for (const k of ["students", "month", "student_name", "grade", "program", "budget", "quantity"]) {
     const v = s(fd, k, 120);
@@ -203,7 +203,7 @@ export async function createEnquiry(fd: FormData) {
     const p = await queryOne<{ user_id: string | null; school_name: string }>(`SELECT user_id, school_name FROM partnerships WHERE id=$1`, [itemId]);
     if (p?.user_id) await notify(p.user_id, "message", `Partnership interest from ${u.organization ?? u.name}`, s(fd, "details", 120), "/dashboard/partnerships");
   }
-  const path = { quote: "vendors", tour: "tours", abroad: "abroad", partnership: "partnerships" }[type];
+  const path = { quote: "vendors", tour: "tours", partnership: "partnerships" }[type];
   revalidatePath(`/dashboard/${path}`);
 }
 

@@ -65,7 +65,6 @@ const more: Record<string, NavItem[]> = {
     { href: "/dashboard/jobs?tab=worldwide", label: "Worldwide Jobs", icon: Globe },
     { href: "/dashboard/exams", label: "Competitive Exams", icon: Trophy },
     { href: "/dashboard/tours", label: "Educational Tours", icon: Plane },
-    { href: "/dashboard/abroad", label: "Abroad Studies", icon: GraduationCap },
     { href: "/dashboard/partnerships", label: "School Partnerships", icon: Handshake },
   ],
   teacher: [
@@ -73,7 +72,6 @@ const more: Record<string, NavItem[]> = {
     { href: "/dashboard/jobs?tab=worldwide", label: "Worldwide Jobs", icon: Globe },
     { href: "/dashboard/events", label: "Events", icon: CalendarDays },
     { href: "/dashboard/exams", label: "Competitive Exams", icon: Trophy },
-    { href: "/dashboard/abroad", label: "Abroad Studies", icon: GraduationCap },
   ],
   vendor: [
     common.assistant,

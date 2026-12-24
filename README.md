@@ -12,13 +12,13 @@ A Nilaa AI × Go4Guru platform: LinkedIn + Education Marketplace + AI-powered Sc
 | Landing page | Hero, ecosystem, all modules, AI examples, audiences |
 | Auth | Google sign-in / sign-up (Better Auth), profile onboarding (role, school, location, details), protected routes |
 | Dashboard | Overview, stats, every module, suggestions, quick AI box |
-| AI Assistant | Gemini with function-calling over live platform data (members, jobs, vendors, partnerships, exams, tours, training, universities, events, your ERP); voice input; markdown replies |
+| AI Assistant | Gemini with function-calling over live platform data (members, jobs, vendors, partnerships, exams, tours, training, events, your ERP); voice input; markdown replies |
 | Principals Network | Feed (post / like), find people, follow, direct messages |
 | Global Job Portal | Browse & filter (incl. accommodation), apply, post vacancies, manage applicants |
 | Vendor Marketplace | Browse, request quotations, vendors list products and see leads |
 | School ERP | Admissions, students, fees, attendance, academics, HR & staff, transport (private per account) |
 | AI Teacher | Gemini tutor for NCERT/CBSE, ICSE, IB, IGCSE, NEET and IIT-JEE |
-| Competitive Exams, Tours, Teacher Development, Abroad Studies, Partnerships, Events | Filter, register / enquire / enrol / RSVP, post opportunities, host events |
+| Competitive Exams, Tours, Teacher Development, Partnerships, Events | Filter, register / enquire / enrol / RSVP, post opportunities, host events |
 
 ## Role dashboards & AI
 
@@ -76,8 +76,8 @@ npm run dev                     # http://localhost:3000
 Put your email in `ADMIN_EMAILS` (comma-separated for several admins). Admins get an **Admin** link in the sidebar
 (`/dashboard/admin`) to:
 
-- publish exams/olympiads/scholarships, educational tours, training courses, universities and official events
-- follow up tour and study-abroad enquiries (with the member's contact details) and see exam registrations, course enrolments and RSVPs
+- publish exams/olympiads/scholarships, educational tours, training courses and official events
+- follow up tour enquiries (with the member's contact details) and see exam registrations, course enrolments and RSVPs
 - remove any job, vendor listing, partnership post or network post (moderation)
 - see member counts and the member list
 
@@ -86,7 +86,7 @@ Jobs, vendor listings, partnership opportunities, events and network posts are a
 ## Deleting all members
 
 `npm run db:delete-users -- --confirm` permanently removes every account and everything members created
-(admin-published exams, tours, trainings and universities are kept). It runs against `DATABASE_URL` in `.env.local`.
+(admin-published exams, tours and trainings are kept). It runs against `DATABASE_URL` in `.env.local`.
 
 ## Notes
 

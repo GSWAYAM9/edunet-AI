@@ -16,11 +16,10 @@ const SAMPLE_KEYS: Record<string, { column: string; owner?: string }> = {
   exams: { column: "title" },
   tours: { column: "title" },
   trainings: { column: "title" },
-  universities: { column: "name" },
   partnerships: { column: "school_name", owner: "user_id" },
   events: { column: "title", owner: "user_id" },
 };
-const ENQUIRY_TABLE: Record<string, string> = { quote: "vendor_listings", tour: "tours", abroad: "universities", partnership: "partnerships" };
+const ENQUIRY_TABLE: Record<string, string> = { quote: "vendor_listings", tour: "tours", partnership: "partnerships" };
 const ENROLL_TABLE: Record<string, string> = { training: "trainings", exam: "exams", event: "events" };
 
 async function main() {

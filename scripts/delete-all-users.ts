@@ -3,9 +3,9 @@
  *   npm run db:delete-users -- --confirm
  *
  * Removes: users, sessions, linked Google accounts, posts, likes, follows, messages,
- * job vacancies + applications, vendor listings, quotation/tour/abroad/partnership enquiries,
+ * job vacancies + applications, vendor listings, quotation/tour/partnership enquiries,
  * enrolments, partnership posts, events hosted by members, School ERP data and AI history.
- * Keeps: exams, tours, trainings and universities published from the admin panel.
+ * Keeps: exams, tours and trainings published from the admin panel.
  */
 import { join } from "node:path";
 

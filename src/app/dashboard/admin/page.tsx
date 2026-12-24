@@ -5,13 +5,13 @@ import { COUNTRIES } from "@/lib/countries";
 import { Empty, Field, FormPanel, PageHeader, Stat, Tabs, fmtDate, fmtDateTime } from "@/components/ui";
 import { LocalDateTimeInput } from "@/components/LocalDateTimeInput";
 import { SubmitButton } from "@/components/SubmitButton";
-import { addEvent, addExam, addTour, addTraining, addUniversity, adminApprove, adminDelete, setEnquiryStatus } from "./actions";
+import { addEvent, addExam, addTour, addTraining, adminApprove, adminDelete, setEnquiryStatus } from "./actions";
 
 export const metadata = { title: "Admin – Principals Connect AI" };
 
 const TABS = [
   { id: "overview", label: "Overview" }, { id: "enquiries", label: "Enquiries" }, { id: "exams", label: "Exams" },
-  { id: "tours", label: "Tours" }, { id: "training", label: "Training" }, { id: "universities", label: "Universities" },
+  { id: "tours", label: "Tours" }, { id: "training", label: "Training" },
   { id: "events", label: "Events" }, { id: "moderation", label: "Moderation" }, { id: "users", label: "Users" },
 ];
 
@@ -53,7 +53,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {tab === "exams" && <Exams />}
       {tab === "tours" && <Tours />}
       {tab === "training" && <Trainings />}
-      {tab === "universities" && <Universities />}
       {tab === "events" && <Events />}
       {tab === "moderation" && <Moderation />}
       {tab === "users" && <Users />}
@@ -67,9 +66,9 @@ async function Overview() {
             (SELECT count(*) FROM "user" WHERE "createdAt" > now() - interval '7 days')::int AS new_users,
             (SELECT count(*) FROM jobs)::int AS jobs,
             (SELECT count(*) FROM vendor_listings)::int AS vendors,
-            (SELECT count(*) FROM enquiries WHERE item_type IN ('tour','abroad') AND status='open')::int AS open_enquiries,
+            (SELECT count(*) FROM enquiries WHERE item_type='tour' AND status='open')::int AS open_enquiries,
             (SELECT count(*) FROM exams)::int AS exams, (SELECT count(*) FROM tours)::int AS tours,
-            (SELECT count(*) FROM trainings)::int AS trainings, (SELECT count(*) FROM universities)::int AS universities,
+            (SELECT count(*) FROM trainings)::int AS trainings,
             (SELECT count(*) FROM events WHERE starts_at >= now())::int AS events`,
   );
   const roles = await query<{ role: string | null; n: number }>(`SELECT role, count(*)::int AS n FROM "user" GROUP BY role ORDER BY n DESC`);
@@ -77,13 +76,13 @@ async function Overview() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Members" value={c.users} hint={`${c.new_users} joined this week`} />
-        <Stat label="Open enquiries" value={c.open_enquiries} hint="Tours & abroad counselling" />
+        <Stat label="Open enquiries" value={c.open_enquiries} hint="Educational tours" />
         <Stat label="Job vacancies" value={c.jobs} />
         <Stat label="Vendor listings" value={c.vendors} />
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Exams" value={c.exams} /><Stat label="Tours" value={c.tours} /><Stat label="Trainings" value={c.trainings} />
-        <Stat label="Universities" value={c.universities} /><Stat label="Upcoming events" value={c.events} />
+        <Stat label="Upcoming events" value={c.events} />
       </div>
       <div className="card p-5">
         <p className="mb-2 text-sm font-semibold">Members by type</p>
@@ -99,11 +98,10 @@ async function Enquiries() {
     item: string | null; name: string; email: string; phone: string | null; organization: string | null; city: string | null;
   }>(
     `SELECT e.id, e.item_type, e.details, e.meta, e.status, e.created_at,
-            COALESCE(t.title, un.name) AS item, u.name, u.email, u.phone, u.organization, u.city
+            t.title AS item, u.name, u.email, u.phone, u.organization, u.city
      FROM enquiries e JOIN "user" u ON u.id=e.user_id
      LEFT JOIN tours t ON e.item_type='tour' AND t.id=e.item_id
-     LEFT JOIN universities un ON e.item_type='abroad' AND un.id=e.item_id
-     WHERE e.item_type IN ('tour','abroad') ORDER BY (e.status='open') DESC, e.created_at DESC LIMIT 200`,
+     WHERE e.item_type='tour' ORDER BY (e.status='open') DESC, e.created_at DESC LIMIT 200`,
   );
   const regs = await query<{ item_type: string; title: string | null; name: string; email: string; organization: string | null; created_at: string }>(
     `SELECT r.item_type, COALESCE(x.title, tr.title, ev.title) AS title, u.name, u.email, u.organization, r.created_at
@@ -116,13 +114,13 @@ async function Enquiries() {
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="mb-3 font-bold">Tour & abroad-study enquiries</h2>
+        <h2 className="mb-3 font-bold">Tour enquiries</h2>
         {rows.length === 0 ? <Empty title="No enquiries yet" /> : (
           <div className="card divide-y divide-ink-900/5">
             {rows.map((r) => (
               <div key={r.id} className="flex flex-wrap items-start gap-3 p-4 text-sm">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{r.item_type === "tour" ? "Tour" : "Abroad counselling"}: {r.item ?? "(listing removed)"}</p>
+                  <p className="font-semibold">Tour: {r.item ?? "(listing removed)"}</p>
                   <p className="text-ink-900/70">{r.name} · {r.organization ?? "—"}{r.city ? `, ${r.city}` : ""} · <a className="underline" href={`mailto:${r.email}`}>{r.email}</a>{r.phone ? ` · ${r.phone}` : ""}</p>
                   <p className="text-ink-900/60">{Object.entries(r.meta).map(([k, v]) => `${k.replace("_", " ")}: ${v}`).join(" · ")}</p>
                   {r.details && <p className="mt-1">{r.details}</p>}
@@ -226,24 +224,6 @@ async function Trainings() {
   );
 }
 
-async function Universities() {
-  const rows = await query<{ id: number; name: string; country: string; programs: string }>(`SELECT id, name, country, programs FROM universities ORDER BY name`);
-  return (
-    <>
-      <FormPanel title="＋ Add a university" action={addUniversity} submit="Add" open={!rows.length}>
-        <Field label="University *" full><input name="name" required className="input" /></Field>
-        <Field label="Country *"><select name="country" required className="input">{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
-        <Field label="Programmes *"><input name="programs" required className="input" placeholder="e.g. Engineering, Medicine" /></Field>
-        <Field label="Intakes"><input name="intake" className="input" placeholder="e.g. September, January" /></Field>
-        <Field label="Tuition"><input name="tuition" className="input" /></Field>
-        <Field label="Ranking"><input name="ranking" className="input" /></Field>
-        {linkField}
-        <Field label="Description *" full><textarea name="description" required className="input min-h-20" /></Field>
-      </FormPanel>
-      <Rows rows={rows} kind="university" render={(r: (typeof rows)[number]) => (<><p className="font-semibold">{r.name}</p><p className="text-ink-900/60">{r.country} · {r.programs}</p></>)} />
-    </>
-  );
-}
 
 async function Events() {
   const rows = await query<{ id: number; title: string; kind: string; starts_at: string; location: string }>(`SELECT id, title, kind, starts_at, location FROM events ORDER BY starts_at DESC LIMIT 200`);

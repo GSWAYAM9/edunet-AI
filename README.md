@@ -12,7 +12,7 @@ A Nilaa AI × Go4Guru platform: LinkedIn + Education Marketplace + AI-powered Sc
 | Landing page | Hero, ecosystem, all modules, AI examples, audiences |
 | Auth | Google sign-in / sign-up (Better Auth), profile onboarding (role, school, location, details), protected routes |
 | Dashboard | Overview, stats, every module, suggestions, quick AI box |
-| AI Assistant | Gemini with function-calling over live platform data (members, jobs, vendors, partnerships, exams, tours, training, events, your ERP); voice input; markdown replies |
+| Community feed | LinkedIn-style Home feed for every role: posts, photos (up to 6), videos (Vercel Blob upload or YouTube link), articles, likes, comments, For you / Network tabs, infinite scroll |
 | Principals Network | Feed (post / like), find people, follow, direct messages |
 | Global Job Portal | Browse & filter (incl. accommodation), apply, post vacancies, manage applicants |
 | Vendor Marketplace | Browse, request quotations, vendors list products and see leads |
@@ -101,7 +101,7 @@ src/app/page.tsx                 Landing page
 src/app/sign-in, sign-up, onboarding
 src/app/dashboard/*              Dashboard + one folder per module
 src/app/dashboard/actions.ts     All server actions (every write checks the session)
-src/app/api/ai/route.ts          Gemini endpoint (assistant + AI teacher)
+src/app/api/ai/route.ts          Gemini endpoint (MyTuty, teachers only)
 src/lib/auth.ts                  Better Auth config (profile fields)
 src/lib/ai-tools.ts              Tools Gemini calls to match requests to platform data
 db/schema.sql                    App tables

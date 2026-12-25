@@ -1,98 +1,30 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Heart, MessageSquare, Trash2, Users } from "lucide-react";
+import { MessageSquare, Users } from "lucide-react";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { Avatar, Empty, FilterBar, PageHeader, Tabs, fmtDateTime } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { createPost, deletePost, sendMessage, toggleFollow, toggleLike } from "../actions";
+import { sendMessage, toggleFollow } from "../actions";
 import { ROLES } from "@/lib/modules";
 
 export const metadata = { title: "Principals Network – Principals Connect AI" };
 
 type SP = Promise<{ tab?: string; q?: string; role?: string; country?: string; with?: string }>;
-const TAGS = ["Leadership", "Academics", "Technology", "Wellbeing", "Admissions", "Events", "Question"];
 
 export default async function NetworkPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const tab = ["feed", "people", "messages"].includes(sp.tab ?? "") ? sp.tab! : "feed";
+  if ((!sp.tab && !sp.q) || sp.tab === "feed") redirect("/dashboard");
+  const tab = sp.tab === "messages" ? "messages" : "people";
   const u = await requireUser();
   return (
     <>
       <PageHeader icon={Users} accent="bg-sky-500" title="Principals Network"
         subtitle="Connect, follow, message and share educational experiences with school leaders worldwide." />
-      <Tabs base="/dashboard/network" current={tab} tabs={[{ id: "feed", label: "Feed" }, { id: "people", label: "Find people" }, { id: "messages", label: "Messages" }]} />
-      {tab === "feed" && <Feed userId={u.id} name={u.name} image={u.image ?? null} />}
+      <Tabs base="/dashboard/network" current={tab} tabs={[{ id: "people", label: "Find people" }, { id: "messages", label: "Messages" }]} />
       {tab === "people" && <People userId={u.id} sp={sp} />}
       {tab === "messages" && <Messages userId={u.id} withId={sp.with} />}
     </>
-  );
-}
-
-async function Feed({ userId, name, image }: { userId: string; name: string; image: string | null }) {
-  const posts = await query<{
-    id: number; content: string; tag: string | null; created_at: string; user_id: string; name: string; image: string | null;
-    designation: string | null; organization: string | null; likes: number; liked: boolean; moderation: string;
-  }>(
-    `SELECT p.id, p.content, p.tag, p.moderation, p.created_at, p.user_id, u.name, u.image, u.designation, u.organization,
-            (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id)::int AS likes,
-            EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=$1) AS liked
-     FROM posts p JOIN "user" u ON u.id=p.user_id
-     WHERE p.moderation='ok' OR p.user_id=$1
-     ORDER BY (p.user_id IN (SELECT following_id FROM follows WHERE follower_id=$1) OR p.user_id=$1) DESC, p.created_at DESC
-     LIMIT 50`,
-    [userId],
-  );
-  return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <form action={createPost} className="card p-5">
-        <div className="flex gap-3">
-          <Avatar name={name} image={image} />
-          <textarea name="content" required maxLength={3000} placeholder="Share an experience, initiative or question with school leaders…"
-            className="min-h-24 flex-1 resize-y rounded-xl bg-paper px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ink-700/15" />
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-3 pl-[3.25rem]">
-          <select name="tag" className="input w-auto py-1.5 text-xs">
-            <option value="">Add a topic</option>
-            {TAGS.map((t) => <option key={t}>{t}</option>)}
-          </select>
-          <SubmitButton>Post</SubmitButton>
-        </div>
-      </form>
-      {posts.length === 0 ? (
-        <Empty title="No posts yet" hint="Be the first to share an experience with the network." />
-      ) : posts.map((p) => (
-        <article key={p.id} className="card p-5">
-          <header className="flex items-center gap-3">
-            <Link href={`/dashboard/people/${p.user_id}`}><Avatar name={p.name} image={p.image} /></Link>
-            <div className="min-w-0 flex-1">
-              <Link href={`/dashboard/people/${p.user_id}`} className="text-sm font-semibold hover:underline">{p.name}</Link>
-              <p className="truncate text-xs text-ink-900/55">{[p.designation, p.organization].filter(Boolean).join(" · ")} · {fmtDateTime(p.created_at)}</p>
-            </div>
-            {p.tag && <span className="chip">{p.tag}</span>}{p.moderation !== "ok" && <span className="chip bg-amber-50 text-amber-800">Under review</span>}
-          </header>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{p.content}</p>
-          <footer className="mt-4 flex items-center gap-2 border-t border-ink-900/5 pt-3">
-            <form action={toggleLike}>
-              <input type="hidden" name="id" value={p.id} />
-              <button className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${p.liked ? "bg-rose-50 text-rose-600" : "text-ink-900/60 hover:bg-paper"}`}>
-                <Heart size={15} fill={p.liked ? "currentColor" : "none"} /> {p.likes}
-              </button>
-            </form>
-            {p.user_id !== userId && (
-              <Link href={`/dashboard/network?tab=messages&with=${p.user_id}`} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-ink-900/60 hover:bg-paper">
-                <MessageSquare size={15} /> Message
-              </Link>
-            )}
-            {p.user_id === userId && (
-              <form action={deletePost} className="ml-auto">
-                <input type="hidden" name="id" value={p.id} />
-                <button className="rounded-full p-1.5 text-ink-900/40 hover:bg-rose-50 hover:text-rose-600" title="Delete"><Trash2 size={15} /></button>
-              </form>
-            )}
-          </footer>
-        </article>
-      ))}
-    </div>
   );
 }
 

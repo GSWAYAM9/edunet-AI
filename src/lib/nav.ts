@@ -1,5 +1,5 @@
 import {
-  Home, UserRound, SquarePen, Sparkles, Briefcase, FilePlus2, ClipboardList, Users, MessageSquare, Bell, Store, CalendarDays,
+  Home, UserRound, SquarePen, Briefcase, FilePlus2, ClipboardList, Users, MessageSquare, Bell, Store, CalendarDays,
   School, GraduationCap, BookOpen, Building2, Package, Tag, Gift, ClipboardCheck, FileText, Megaphone, Trophy, Plane,
   Handshake, Globe, type LucideIcon,
 } from "lucide-react";
@@ -11,8 +11,7 @@ const common = {
   connections: { href: "/dashboard/connections", label: "Connections", icon: Users, ai: true },
   messaging: { href: "/dashboard/network?tab=messages", label: "Messaging", icon: MessageSquare },
   notifications: { href: "/dashboard/notifications", label: "Notifications", icon: Bell, badge: "notifications" as const },
-  post: { href: "/dashboard/network", label: "Start a Post", icon: SquarePen },
-  assistant: { href: "/dashboard/assistant", label: "AI Assistant", icon: Sparkles, ai: true },
+  post: { href: "/dashboard?compose=post", label: "Start a Post", icon: SquarePen },
 };
 
 const principal: NavItem[] = [
@@ -60,7 +59,6 @@ const vendor: NavItem[] = [
 /** Everything else, shown under "More". */
 const more: Record<string, NavItem[]> = {
   principal: [
-    common.assistant,
     { href: "/dashboard/requirements", label: "School Requirements", icon: ClipboardCheck },
     { href: "/dashboard/jobs?tab=worldwide", label: "Worldwide Jobs", icon: Globe },
     { href: "/dashboard/exams", label: "Competitive Exams", icon: Trophy },
@@ -68,13 +66,11 @@ const more: Record<string, NavItem[]> = {
     { href: "/dashboard/partnerships", label: "School Partnerships", icon: Handshake },
   ],
   teacher: [
-    common.assistant,
     { href: "/dashboard/jobs?tab=worldwide", label: "Worldwide Jobs", icon: Globe },
     { href: "/dashboard/events", label: "Events", icon: CalendarDays },
     { href: "/dashboard/exams", label: "Competitive Exams", icon: Trophy },
   ],
   vendor: [
-    common.assistant,
     { href: "/dashboard/events", label: "Events", icon: CalendarDays },
     { href: "/dashboard/vendors", label: "Marketplace", icon: Store },
   ],

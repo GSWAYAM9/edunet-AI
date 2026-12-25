@@ -2,6 +2,7 @@ import { Settings } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ProfileView } from "@/components/profile/ProfileView";
+import { Activity } from "@/components/profile/Activity";
 
 export const metadata = { title: "My profile – EduConnect" };
 
@@ -15,6 +16,7 @@ export default async function ProfilePage() {
         <p className="mb-5 text-xs text-ink-900/50">Signed in as {u.email}. Your position, school, board and experience shown above come from here, and help the AI match you with jobs, people and vendors.</p>
         <ProfileForm initial={u} mode="edit" />
       </section>
+      <Activity userId={u.id} me={{ id: u.id, name: u.name, image: u.image ?? null }} />
     </div>
   );
 }

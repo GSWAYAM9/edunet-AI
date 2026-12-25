@@ -29,7 +29,10 @@ export async function HomeProfileCard({ u }: { u: U }) {
           {(u.city || u.country) && <p className="mt-1 flex items-center gap-1 text-xs text-ink-900/50"><MapPin size={12} /> {[u.city, u.country].filter(Boolean).join(", ")}</p>}
           {u.organization && <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-ink-900/75"><Building2 size={14} className="text-ink-900/45" /> {u.organization}</p>}
           {u.bio ? (
-            <ClampText text={u.bio} lines={6} className="mt-3 border-t border-ink-900/10 pt-3 text-[0.82rem] leading-relaxed text-ink-900/75" />
+            <>
+            <ClampText text={u.bio} lines={3} className="mt-3 lg:hidden border-t border-ink-900/10 pt-3 text-[0.82rem] leading-relaxed text-ink-900/75" />
+            <ClampText text={u.bio} lines={6} className="hidden lg:block mt-3 border-t border-ink-900/10 pt-3 text-[0.82rem] leading-relaxed text-ink-900/75" />
+            </>
           ) : (
             <Link href="/dashboard/profile" className="mt-3 flex items-center gap-1.5 border-t border-ink-900/10 pt-3 text-xs font-semibold text-gold-600 hover:underline">
               <Sparkles size={13} /> Add a description with AI
@@ -37,7 +40,7 @@ export async function HomeProfileCard({ u }: { u: U }) {
           )}
         </div>
       </section>
-      <section className="card divide-y divide-ink-900/5 text-sm">
+      <section className="card hidden divide-y divide-ink-900/5 text-sm lg:block">
         {([["Connections", s?.connections ?? 0, "/dashboard/connections"], ["Followers", s?.followers ?? 0, "/dashboard/connections?tab=followers"], ["Contacts", s?.contacts ?? 0, "/dashboard/network?tab=messages"]] as const).map(([k, v, href]) => (
           <Link key={k} href={href} className="flex items-center justify-between px-4 py-2.5 hover:bg-paper">
             <span className="font-medium text-ink-900/70">{k}</span><span className="font-bold text-gold-600">{v}</span>

@@ -1,6 +1,6 @@
 import {
   Users, Briefcase, Store, LayoutDashboard, Brain, Trophy, Plane,
-  Award, GraduationCap, Handshake, CalendarDays, Sparkles, type LucideIcon,
+  Award, GraduationCap, Handshake, CalendarDays, type LucideIcon,
 } from "lucide-react";
 
 export type ModuleDef = {
@@ -14,9 +14,6 @@ export type ModuleDef = {
 };
 
 export const MODULES: ModuleDef[] = [
-  { slug: "assistant", name: "AI Assistant", short: "AI Assistant", icon: Sparkles, accent: "bg-gold-400",
-    description: "Type or speak any requirement — the assistant matches it with members, schools, vendors and programmes.",
-    features: ["Voice & text requests", "Live matching across the network", "Reports & comparisons"] },
   { slug: "network", name: "Principals Network", short: "Network", icon: Users, accent: "bg-sky-500",
     description: "Connect, follow, message and share educational experiences with school leaders worldwide.",
     features: ["Connect & follow", "Direct messages", "Experience feed"] },

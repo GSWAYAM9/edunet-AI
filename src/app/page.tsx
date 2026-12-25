@@ -1,20 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Check, Globe, Mic, Sparkles, School, Users, Store, Send } from "lucide-react";
+import { ArrowRight, Check, FileText, Globe, ImageIcon, MessageSquare, PlaySquare, School, Share2, ThumbsUp, Users, Store } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { MODULES } from "@/lib/modules";
 import { getSession } from "@/lib/session";
 
-const PROMPTS = [
-  "Find an experienced mathematics teacher for my CBSE school.",
-  "Find principal vacancies in Dubai with accommodation.",
-  "Compare five school ERP providers.",
-  "Find an international school interested in a student exchange programme.",
-  "Organise a NASA educational tour for 30 students.",
-  "Find competitive examinations for Grade 8 students.",
-  "Prepare a teacher performance evaluation report.",
-  "Recommend AI tools to improve school administration.",
-];
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -35,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <nav className="hidden items-center gap-8 text-sm text-white/75 md:flex">
             <a href="#ecosystem" className="hover:text-white">Ecosystem</a>
             <a href="#modules" className="hover:text-white">Modules</a>
-            <a href="#ai" className="hover:text-white">AI Assistant</a>
+            <a href="#community" className="hover:text-white">Community</a>
             <a href="#join" className="hover:text-white">Who it&apos;s for</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -61,7 +51,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
               One ecosystem for principals, schools and education providers — a professional network, global job
-              portal, vendor marketplace and School ERP, run by an AI assistant that understands schools.
+              portal, vendor marketplace and School ERP, with a community feed to share photos, videos and articles.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link href={primaryHref} className="btn-gold px-7 py-3 text-base">
@@ -73,8 +63,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             </div>
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-8">
               {[
-                [String(MODULES.filter((m) => m.slug !== "assistant").length), "Integrated modules"],
-                ["24/7", "AI assistant for every principal"],
+                [String(MODULES.length), "Integrated modules"],
+                ["Feed", "Photos, videos & articles"],
                 ["Global", "Schools, jobs & vendors"],
               ].map(([k, v]) => (
                 <div key={v}>
@@ -85,47 +75,35 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             </dl>
           </div>
 
-          {/* AI demo card */}
+          {/* Feed preview */}
           <div className="relative">
             <div className="floaty card relative overflow-hidden p-0 text-ink-900 shadow-2xl shadow-black/30">
-              <div className="flex items-center gap-2 border-b border-ink-900/5 bg-paper px-5 py-3">
-                <Sparkles size={16} className="text-gold-600" />
-                <span className="text-sm font-semibold">AI Assistant</span>
-                <span className="ml-auto chip bg-emerald-50 text-emerald-700">● Matches real listings</span>
+              <div className="flex items-center gap-3 p-5">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink-900 text-white"><School size={20} /></span>
+                <div className="flex-1 rounded-full border border-ink-900/15 px-5 py-3 text-sm font-semibold text-ink-900/55">Start a post</div>
               </div>
-              <div className="space-y-4 p-5">
-                <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink-900 px-4 py-2.5 text-sm text-white">
-                  Find principal vacancies in Dubai with accommodation.
-                </div>
-                <div className="max-w-[95%] rounded-2xl rounded-bl-sm bg-paper px-4 py-3 text-sm">
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="chip bg-white">🔎 Job Portal</span>
-                    <span className="chip bg-white">🔎 Members</span>
+              <div className="grid grid-cols-3 border-b border-ink-900/5 px-3 pb-3 text-sm font-semibold text-ink-900/70">
+                <span className="flex items-center justify-center gap-2 py-2"><PlaySquare size={18} className="text-emerald-700" /> Video</span>
+                <span className="flex items-center justify-center gap-2 py-2"><ImageIcon size={18} className="text-sky-700" /> Photo</span>
+                <span className="flex items-center justify-center gap-2 py-2"><FileText size={18} className="text-orange-700" /> Article</span>
+              </div>
+              <div className="space-y-3 bg-paper p-5">
+                {[
+                  ["Share school moments", "Annual day, science fairs and sports meets — in photos and videos."],
+                  ["Write articles", "Leadership lessons, policies and ideas that worked in your school."],
+                  ["Like, comment, follow", "Discuss with principals, teachers and vendors worldwide."],
+                ].map(([t, d]) => (
+                  <div key={t} className="rounded-xl bg-white p-3.5 ring-1 ring-ink-900/5">
+                    <p className="text-sm font-semibold">{t}</p>
+                    <p className="text-xs text-ink-900/60">{d}</p>
                   </div>
-                  <p className="mt-2.5 font-medium">Here&apos;s how I answer this:</p>
-                  <ul className="mt-2 space-y-2">
-                    {[
-                      ["Search live vacancies", "Principal roles in Dubai posted by schools on the network"],
-                      ["Filter by your needs", "Accommodation, board, salary and experience"],
-                      ["Show the best matches", "With one-click apply from the Job Portal"],
-                    ].map(([t, d]) => (
-                      <li key={t} className="rounded-xl bg-white p-3 ring-1 ring-ink-900/5">
-                        <p className="font-semibold">{t}</p>
-                        <p className="text-xs text-ink-900/60">{d}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                ))}
               </div>
-              <div className="flex items-center gap-2 border-t border-ink-900/5 px-4 py-3">
-                <div className="flex-1 rounded-full bg-paper px-4 py-2 text-xs text-ink-900/40">Type or speak a requirement…</div>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-paper text-ink-900/60"><Mic size={15} /></span>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-500 text-white"><Send size={15} /></span>
+              <div className="grid grid-cols-3 px-3 py-2 text-sm font-semibold text-ink-900/60">
+                <span className="flex items-center justify-center gap-2 py-2"><ThumbsUp size={17} /> Like</span>
+                <span className="flex items-center justify-center gap-2 py-2"><MessageSquare size={17} /> Comment</span>
+                <span className="flex items-center justify-center gap-2 py-2"><Share2 size={17} /> Share</span>
               </div>
-            </div>
-            <div className="absolute -left-8 -top-8 hidden rounded-2xl bg-white px-4 py-3 text-ink-900 shadow-xl sm:block">
-              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-ink-900/50">Powered by</p>
-              <p className="text-sm font-semibold">Google Gemini</p>
             </div>
           </div>
         </div>
@@ -221,37 +199,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         </div>
       </section>
 
-      {/* ───────── AI ───────── */}
-      <section id="ai" className="relative overflow-hidden bg-ink-950 py-24 text-white">
+      {/* ───────── Community ───────── */}
+      <section id="community" className="relative overflow-hidden bg-ink-950 py-24 text-white">
         <div className="grain absolute inset-0 opacity-60" />
         <div className="relative mx-auto grid max-w-7xl gap-14 px-5 lg:grid-cols-2 lg:px-8">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-gold-400">How AI makes it different</p>
-            <h2 className="h-display mt-3 text-4xl font-semibold sm:text-5xl">Just say what your school needs.</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-gold-400">A feed made for educators</p>
+            <h2 className="h-display mt-3 text-4xl font-semibold sm:text-5xl">Share what&apos;s happening at your school.</h2>
             <p className="mt-5 max-w-lg text-white/65">
-              Every registered principal gets an AI assistant powered by Google Gemini. Type or speak a requirement — it
-              searches the network and matches you with professionals, schools, vendors and programmes, then drafts the
-              reports and comparisons you need.
+              Post updates, photos, videos and articles. Scroll through what principals, teachers, schools and vendors
+              around the world are sharing, and join the conversation.
             </p>
-            <ul className="mt-8 space-y-3 text-sm text-white/80">
-              {["Matches against live jobs, members, vendors and schools", "Voice input in the browser", "Writes evaluations, circulars and comparisons", "Uses your School ERP data for reports"].map((x) => (
-                <li key={x} className="flex items-center gap-3"><Check size={16} className="text-gold-400" /> {x}</li>
-              ))}
-            </ul>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {PROMPTS.map((p, i) => (
-              <Link
-                key={p}
-                href={session ? `/dashboard/assistant?q=${encodeURIComponent(p)}` : "/sign-up"}
-                className="group rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm leading-snug text-white/85 transition hover:border-gold-400/60 hover:bg-white/[0.07]"
-              >
-                <span className="mb-2 block text-[0.65rem] font-bold uppercase tracking-wider text-gold-400/80">Try {String(i + 1).padStart(2, "0")}</span>
-                “{p}”
-                <ArrowRight size={14} className="mt-3 text-white/30 transition group-hover:translate-x-1 group-hover:text-gold-400" />
-              </Link>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {([
+              [ImageIcon, "Photos", "Up to six photos in a post, shown large in the feed."],
+              [PlaySquare, "Videos", "Upload a clip or paste a YouTube link — it plays right in the feed."],
+              [FileText, "Articles", "Long-form writing with a headline for deeper ideas."],
+              [Users, "Your network", "Follow people and switch to a feed of just your network."],
+            ] as const).map(([I, t, d]) => (
+              <li key={t} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <I size={20} className="text-gold-400" />
+                <p className="mt-3 font-semibold">{t}</p>
+                <p className="mt-1 text-sm text-white/65">{d}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
@@ -259,7 +232,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       <section id="join" className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { t: "For principals", d: "Build your professional network, find your next role, train your staff and get an AI chief of staff.", b: "Join as a principal" },
+            { t: "For principals", d: "Build your professional network, find your next role, train your staff and share your school’s story.", b: "Join as a principal" },
             { t: "For schools", d: "Run admissions, fees, attendance and transport, find sister schools and organise tours.", b: "Register your school" },
             { t: "For vendors", d: "List products and services in front of school decision-makers and receive quotation requests.", b: "List your business" },
           ].map((c, i) => (

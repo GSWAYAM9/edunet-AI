@@ -43,30 +43,6 @@ async function screen(text: string, context: string, userId: string, backTo: str
 const reviewNote = (m: { moderation: string }) => (m.moderation === "flagged" ? " It's being reviewed before others can see it." : "");
 
 // ───────── Network ─────────
-export async function createPost(fd: FormData) {
-  const u = await requireUser();
-  const content = req(fd, "content", 3000);
-  const to = back(fd, "/dashboard/network");
-  const m = await screen(content, "network post", u.id, to);
-  await query(`INSERT INTO posts (user_id, content, tag, moderation, mod_reason) VALUES ($1,$2,$3,$4,$5)`, [u.id, content, s(fd, "tag", 40) || null, m.moderation, m.reason]);
-  revalidatePath("/dashboard/network");
-  if (m.moderation === "flagged") redirect(withMsg(to, "ok", `Posted.${reviewNote(m)}`));
-}
-
-export async function toggleLike(fd: FormData) {
-  const u = await requireUser();
-  const postId = id(fd);
-  const del = await query(`DELETE FROM post_likes WHERE post_id=$1 AND user_id=$2 RETURNING post_id`, [postId, u.id]);
-  if (!del.length) await query(`INSERT INTO post_likes (post_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [postId, u.id]);
-  revalidatePath("/dashboard/network");
-}
-
-export async function deletePost(fd: FormData) {
-  const u = await requireUser();
-  await query(`DELETE FROM posts WHERE id=$1 AND user_id=$2`, [id(fd), u.id]);
-  revalidatePath("/dashboard/network");
-}
-
 export async function toggleFollow(fd: FormData) {
   const u = await requireUser();
   const target = req(fd, "userId", 64);

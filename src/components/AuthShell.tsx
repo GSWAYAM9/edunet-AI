@@ -16,7 +16,7 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
             {[
               "Network with school leaders worldwide",
               "Global job portal and vendor marketplace",
-              "School ERP and an AI assistant included",
+              "School ERP and a community feed included",
             ].map((x) => (
               <li key={x} className="flex items-center gap-3"><Check size={16} className="text-gold-400" />{x}</li>
             ))}

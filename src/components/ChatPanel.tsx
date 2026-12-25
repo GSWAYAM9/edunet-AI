@@ -11,7 +11,7 @@ import { LoaderCircle, Mic, MicOff, RotateCcw, Send, Sparkles } from "lucide-rea
 const cleanReply = (t: string) =>
   t.replace(/<\/?(details|summary|b|strong|i|em|u|br|div|span|p)\b[^>]*>/gi, (tag) => (/^<\/?(b|strong)\b/i.test(tag) ? "**" : /^<br/i.test(tag) ? "\n" : ""));
 
-type Msg = { role: "user" | "model"; content: string; tools?: string[] };
+type Msg = { role: "user" | "model"; content: string };
 
 type SpeechRec = {
   lang: string; interimResults: boolean; continuous: boolean;
@@ -20,14 +20,8 @@ type SpeechRec = {
   start: () => void; stop: () => void;
 };
 
-const TOOL_LABELS: Record<string, string> = {
-  search_people: "Members", search_jobs: "Job Portal", search_vendors: "Vendor Marketplace",
-  search_partnerships: "Partnerships", search_exams: "Exams", search_tours: "Tours", search_trainings: "Training",
-  search_events: "Events", get_my_school_stats: "School ERP",
-};
-
 export function ChatPanel({ channel, suggestions, initialQuery, placeholder, context, emptyTitle }: {
-  channel: "assistant" | "teacher";
+  channel: "teacher";
   suggestions: string[];
   initialQuery?: string;
   placeholder: string;
@@ -71,7 +65,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
-      setMessages((m) => [...m, { role: "model", content: data.reply, tools: data.toolsUsed }]);
+      setMessages((m) => [...m, { role: "model", content: data.reply }]);
     } catch (e) {
       setError((e as Error).message);
       setMessages((m) => m.slice(0, -1));
@@ -131,11 +125,6 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
                 <div key={i} className="flex gap-3">
                   <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-500 text-white"><Sparkles size={15} /></span>
                   <div className="min-w-0 flex-1">
-                    {m.tools && m.tools.length > 0 && (
-                      <div className="mb-2 flex flex-wrap gap-1.5">
-                        {m.tools.map((t) => <span key={t} className="chip">🔎 {TOOL_LABELS[t] ?? t}</span>)}
-                      </div>
-                    )}
                     <div className="prose-ai overflow-x-auto"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-ink-700 underline">{children}</a> }}>{cleanReply(m.content)}</ReactMarkdown></div>
                   </div>
                 </div>
@@ -144,7 +133,7 @@ export function ChatPanel({ channel, suggestions, initialQuery, placeholder, con
             {loading && (
               <div className="flex items-center gap-3 text-sm text-ink-900/55">
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-500 text-white"><LoaderCircle size={15} className="animate-spin" /></span>
-                {channel === "assistant" ? "Searching the network…" : "Thinking…"}
+                Thinking…
               </div>
             )}
             <div ref={endRef} />

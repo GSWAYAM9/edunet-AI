@@ -418,3 +418,30 @@ BEGIN
     INSERT INTO app_meta (key) VALUES ('abroad_studies_removed') ON CONFLICT (key) DO NOTHING;
   END IF;
 END $$;
+
+-- LinkedIn-style posts: articles (title + body), photos and videos, comments.
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'post';   -- post | article
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS title TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS media JSONB NOT NULL DEFAULT '[]';   -- [{type:"image"|"video", url, w?, h?}]
+CREATE INDEX IF NOT EXISTS posts_user_created_idx ON posts (user_id, created_at DESC);
+
+-- Photos attached to posts (resized in the browser, served by /api/media/[id]).
+CREATE TABLE IF NOT EXISTS post_images (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,
+  data        BYTEA NOT NULL,
+  width       INT,
+  height      INT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS post_comments (
+  id          SERIAL PRIMARY KEY,
+  post_id     INT  NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  body        TEXT NOT NULL,
+  moderation  TEXT NOT NULL DEFAULT 'ok',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS post_comments_post_idx ON post_comments (post_id, created_at);

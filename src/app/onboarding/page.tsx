@@ -13,7 +13,7 @@ export default async function OnboardingPage() {
     <AuthShell wide>
       <h1 className="h-display text-3xl font-semibold">Complete your profile</h1>
       <p className="mb-8 mt-1.5 text-sm text-ink-900/60">
-        A few details help the AI assistant match you with the right people, schools and vendors.
+        A few details help us match you with the right people, schools and vendors.
       </p>
       <ProfileForm initial={session.user} mode="onboarding" />
     </AuthShell>

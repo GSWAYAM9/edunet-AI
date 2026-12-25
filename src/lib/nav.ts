@@ -26,7 +26,7 @@ const principal: NavItem[] = [
   common.notifications,
   { href: "/dashboard/vendors", label: "Vendors", icon: Store },
   { href: "/dashboard/events", label: "Events", icon: CalendarDays },
-  { href: "/dashboard/erp", label: "My School", icon: School },
+  { href: "https://schoolerp.nilaaai.com/", label: "My School", icon: School },
 ];
 
 const teacher: NavItem[] = [
@@ -84,7 +84,7 @@ const top: Record<string, NavItem[]> = {
     { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase },
     common.messaging,
     common.notifications,
-    { href: "/dashboard/erp", label: "My School", icon: School },
+    { href: "https://schoolerp.nilaaai.com/", label: "My School", icon: School },
   ],
   teacher: [
     common.home,

@@ -140,11 +140,20 @@ DESC: <2-3 sentence description of the role and the school, from the advert>
 REQ: <key requirements: qualifications, experience, curriculum, or ->
 If you find no open vacancies, output exactly: NONE`;
 
-  const res = await gemini().models.generateContent({
-    model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
-    contents: prompt,
-    config: { tools: [{ googleSearch: {} }], abortSignal: AbortSignal.timeout(45_000) },
-  });
+  // Gemini decides for itself whether to search. A reply with no search sources is from memory, so ask again (firmly) once.
+  const deadline = Date.now() + 50_000;
+  const ask = (text: string) =>
+    gemini().models.generateContent({
+      model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
+      contents: text,
+      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(28_000, deadline - Date.now()))) },
+    });
+  let res = await ask(prompt);
+  let attempts = 1;
+  if (!res.candidates?.[0]?.groundingMetadata?.groundingChunks?.length && deadline - Date.now() > 15_000) {
+    attempts++;
+    res = await ask(`You MUST run Google Search now (several searches if needed) and only report vacancies from the pages it returns. Do not answer from memory.\n\n${prompt}`);
+  }
 
   const md = res.candidates?.[0]?.groundingMetadata;
   const chunks = md?.groundingChunks ?? [];
@@ -223,7 +232,9 @@ If you find no open vacancies, output exactly: NONE`;
       const proposed = (rest.join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
       const h = proposed ? host(proposed) : "";
       const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
-      const apply = proposed && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      // A bare home page ("https://www.teachaway.com") isn't an application link: use the advert page instead.
+      const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
+      const apply = proposed && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
 
       return {
         title,
@@ -243,7 +254,7 @@ If you find no open vacancies, output exactly: NONE`;
   );
 
   const diag = {
-    query: `${role} | ${place} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
+    query: `${role} | ${place} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL, attempts,
     drafts: drafts.length, kept: jobs.length, dropped, chunks: chunks.length, supports: supports.length, domains: allDomains.slice(0, 12),
     reply: (res.text ?? "").slice(0, 2500),
   };

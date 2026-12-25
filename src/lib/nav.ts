@@ -38,7 +38,7 @@ const teacher: NavItem[] = [
   common.connections,
   common.messaging,
   { href: "/dashboard/training", label: "Training", icon: GraduationCap },
-  { href: "/dashboard/ai-teacher", label: "MyTuty", icon: BookOpen, ai: true },
+  { href: "https://mytuty.com/", label: "MyTuty", icon: BookOpen, ai: true },
   common.notifications,
 ];
 
@@ -92,7 +92,7 @@ const top: Record<string, NavItem[]> = {
     { href: "/dashboard/jobs/matches", label: "Jobs", icon: Briefcase, ai: true },
     common.messaging,
     common.notifications,
-    { href: "/dashboard/ai-teacher", label: "MyTuty", icon: BookOpen, ai: true },
+    { href: "https://mytuty.com/", label: "MyTuty", icon: BookOpen, ai: true },
   ],
   vendor: [
     common.home,

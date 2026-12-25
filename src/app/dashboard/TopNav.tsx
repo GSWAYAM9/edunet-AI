@@ -6,6 +6,9 @@ import { ChevronDown, Grid3x3, LogOut, Search, Settings, ShieldCheck, UserRound,
 import { Avatar } from "@/components/ui";
 import { ROLES } from "@/lib/modules";
 import { topNavFor, type NavItem } from "@/lib/nav";
+
+/** External links (e.g. MyTuty) open in a new tab. */
+const ext = (href: string) => (/^https?:\/\//.test(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
 import { signOut } from "@/lib/auth-client";
 
 type U = { id: string; name: string; email: string; image: string | null; role: string; organization: string | null; designation: string | null };
@@ -74,7 +77,7 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
       <p className="mb-3 text-xs font-bold uppercase tracking-wide text-ink-900/50">All features</p>
       <div className="grid grid-cols-3 gap-1.5">
         {rest.map((i) => (
-          <Link key={i.href + i.label} href={i.href}
+          <Link key={i.href + i.label} href={i.href} {...ext(i.href)}
             className={`relative flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-medium transition ${isActive(i.href) ? "bg-gold-300/20 text-ink-900" : "text-ink-900/75 hover:bg-paper"}`}>
             <i.icon size={20} className={isActive(i.href) ? "text-gold-600" : "text-ink-700"} />
             <span className="leading-tight">{i.label}</span>
@@ -105,7 +108,7 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
             {primary.map((i) => {
               const active = isActive(i.href);
               return (
-                <Link key={i.href} href={i.href} title={i.label}
+                <Link key={i.href} href={i.href} {...ext(i.href)} title={i.label}
                   className={`relative flex w-[4.75rem] flex-col items-center justify-center gap-0.5 border-b-2 text-[0.7rem] transition lg:w-[5.5rem] ${active ? "border-ink-900 text-ink-900" : "border-transparent text-ink-900/55 hover:text-ink-900"}`}>
                   <span className="relative"><i.icon size={22} strokeWidth={active ? 2.2 : 1.8} />{badge(i)}</span>
                   <span className="max-w-full truncate px-1">{i.label}</span>
@@ -144,7 +147,7 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
         {primary.slice(0, 5).map((i) => {
           const active = isActive(i.href);
           return (
-            <Link key={i.href} href={i.href}
+            <Link key={i.href} href={i.href} {...ext(i.href)}
               className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[0.62rem] ${active ? "text-ink-900" : "text-ink-900/55"}`}>
               <span className="relative"><i.icon size={21} strokeWidth={active ? 2.2 : 1.8} />{badge(i)}</span>
               <span className="truncate">{i.label}</span>
@@ -160,7 +163,7 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
             <div className="fixed inset-x-2 bottom-16 max-h-[70vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-xl ring-1 ring-ink-900/10">
               <div className="grid grid-cols-3 gap-1.5">
                 {[...primary.slice(5), ...rest].map((i) => (
-                  <Link key={i.href + i.label} href={i.href} className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-medium ${isActive(i.href) ? "bg-gold-300/20" : "hover:bg-paper"}`}>
+                  <Link key={i.href + i.label} href={i.href} {...ext(i.href)} className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-medium ${isActive(i.href) ? "bg-gold-300/20" : "hover:bg-paper"}`}>
                     <i.icon size={20} className="text-ink-700" /><span className="leading-tight">{i.label}</span>
                   </Link>
                 ))}

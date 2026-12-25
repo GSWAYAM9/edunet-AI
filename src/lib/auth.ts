@@ -10,6 +10,10 @@ const passwordEnabled = process.env.DISABLE_PASSWORD_AUTH !== "true";
 export const auth = betterAuth({
   appName: "Principals Connect AI",
   baseURL: process.env.BETTER_AUTH_URL,
+  // Accept sign-ins from the custom domain and the original Vercel address.
+  trustedOrigins: [
+    ...new Set([process.env.BETTER_AUTH_URL, "https://educonnect.nilaaai.com", "https://principalsnilaaai.vercel.app"].filter(Boolean) as string[]),
+  ],
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   emailAndPassword: {

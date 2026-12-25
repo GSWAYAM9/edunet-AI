@@ -35,7 +35,10 @@ export default async function Home() {
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]">
-      <aside className="lg:sticky lg:top-24"><HomeProfileCard u={u} /></aside>
+      <aside className="space-y-4 lg:sticky lg:top-24">
+        <HomeProfileCard u={u} />
+        {kind !== "vendor" && <div className="hidden lg:block"><JobsMatchCard u={u} /></div>}
+      </aside>
       <main className="min-w-0 lg:row-span-2 xl:row-span-1">
         <Suspense><Feed me={me} initial={feed.posts as Post[]} initialNext={feed.next} /></Suspense>
       </main>
@@ -47,23 +50,10 @@ export default async function Home() {
   );
 }
 
-async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) {
-  const [jobs, people, edu, apps, plans] = await Promise.all([
-    jobsMatchingMember(u, 4),
-    suggestConnections(u, 4),
-    educationFor(u),
-    kind === "teacher"
-      ? query<{ title: string; school_name: string; status: string }>(`SELECT j.title, j.school_name, a.status FROM job_applications a JOIN jobs j ON j.id=a.job_id WHERE a.user_id=$1 ORDER BY a.created_at DESC LIMIT 4`, [u.id])
-      : Promise.resolve([]),
-    kind === "principal"
-      ? query<{ id: number; title: string; kind: string; created_at: string }>(`SELECT id, title, kind, created_at FROM erp_plans WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 4`, [u.id])
-      : Promise.resolve([] as { id: number; title: string; kind: string; created_at: string }[]),
-  ]);
+async function JobsMatchCard({ u }: { u: U }) {
+  const jobs = await jobsMatchingMember(u, 4);
   return (
-    <>
-
-      <section className="space-y-4">
-        <Card title="✨ Jobs that match you" icon={Briefcase} href="/dashboard/jobs/matches" cta="All matches & live vacancies">
+    <Card title="✨ Jobs that match you" icon={Briefcase} href="/dashboard/jobs/matches" cta="All matches & live vacancies">
           {jobs.length === 0 ? <Muted>No matching vacancies on the network yet. Live worldwide vacancies are on the matches page.</Muted> : (
             <ul className="space-y-3">
               {jobs.map((j) => (
@@ -77,6 +67,24 @@ async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) 
             </ul>
           )}
         </Card>
+  );
+}
+
+async function MemberHome({ u, kind }: { u: U; kind: "principal" | "teacher" }) {
+  const [people, edu, apps, plans] = await Promise.all([
+    suggestConnections(u, 4),
+    educationFor(u),
+    kind === "teacher"
+      ? query<{ title: string; school_name: string; status: string }>(`SELECT j.title, j.school_name, a.status FROM job_applications a JOIN jobs j ON j.id=a.job_id WHERE a.user_id=$1 ORDER BY a.created_at DESC LIMIT 4`, [u.id])
+      : Promise.resolve([]),
+    kind === "principal"
+      ? query<{ id: number; title: string; kind: string; created_at: string }>(`SELECT id, title, kind, created_at FROM erp_plans WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 4`, [u.id])
+      : Promise.resolve([] as { id: number; title: string; kind: string; created_at: string }[]),
+  ]);
+  return (
+    <>
+
+      <section className="space-y-4">
 
         <Card title="✨ People you should know" icon={Users} href="/dashboard/connections" cta="All suggestions">
           {people.length === 0 ? <Muted>Suggestions appear as more educators join.</Muted> : (

@@ -4,7 +4,7 @@ import { query } from "./db";
 export type Media = { type: "image" | "video" | "youtube"; url: string; w?: number; h?: number };
 export type FeedPost = {
   id: number; user_id: string; kind: "post" | "article"; title: string | null; content: string; tag: string | null;
-  media: Media[]; moderation: string; created_at: string;
+  media: Media[]; moderation: string; mod_reason?: string | null; created_at: string;
   name: string; image: string | null; designation: string | null; organization: string | null; role: string | null;
   likes: number; liked: boolean; comments: number; following: boolean;
 };
@@ -30,7 +30,7 @@ export async function feedPage(me: string, opts: { tab: "foryou" | "network" | "
     where.push(`(p.created_at, p.id) < ($${params.length - 1}::timestamptz, $${params.length})`);
   }
   const rows = await query<FeedPost>(
-    `SELECT p.id, p.user_id, p.kind, p.title, p.content, p.tag, p.media, p.moderation, p.created_at,
+    `SELECT p.id, p.user_id, p.kind, p.title, p.content, p.tag, p.media, p.moderation, CASE WHEN p.user_id=$1 THEN p.mod_reason END AS mod_reason, p.created_at,
             u.name, u.image, u.designation, u.organization, u.role,
             (SELECT count(*) FROM post_likes l WHERE l.post_id=p.id)::int AS likes,
             EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id=p.id AND l.user_id=$1) AS liked,

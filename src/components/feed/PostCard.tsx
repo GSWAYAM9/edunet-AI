@@ -7,7 +7,7 @@ import { toggleFollow } from "@/app/dashboard/actions";
 export type Media = { type: "image" | "video" | "youtube"; url: string; w?: number; h?: number };
 export type Post = {
   id: number; user_id: string; kind: "post" | "article"; title: string | null; content: string; tag: string | null;
-  media: Media[]; moderation: string; created_at: string;
+  media: Media[]; moderation: string; mod_reason?: string | null; created_at: string;
   name: string; image: string | null; designation: string | null; organization: string | null; role: string | null;
   likes: number; liked: boolean; comments: number; following: boolean;
 };
@@ -242,7 +242,7 @@ export function PostCard({ post: initial, me, onDeleted }: { post: Post; me: { i
       <div className="space-y-2 px-4 pb-3 pt-3">
         {post.kind === "article" && post.title && <h3 className="h-display text-xl font-semibold leading-snug">{post.title}</h3>}
         {post.content && <MoreText text={post.content} lines={post.kind === "article" ? 6 : 3} />}
-        {post.moderation !== "ok" && <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">Under review — only you can see this post for now.</p>}
+        {post.moderation !== "ok" && <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">Under review — only you can see this post until an admin approves it.{post.mod_reason ? ` Reason: ${post.mod_reason}` : ""}</p>}
       </div>
 
       {post.media.length > 0 && <MediaGrid media={post.media} onOpen={setLightbox} />}

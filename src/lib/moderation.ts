@@ -48,12 +48,18 @@ async function classify(text: string, context: string, userId?: string): Promise
     if (u && Number(u.age_h) < 1) return { status: "flagged", reason: "New account posting links" };
   }
 
+  // Short, plain text (a caption, a name, a greeting) with no links or numbers can't be a scam or spam: no AI check.
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  if (words <= 12 && !/https?:\/\/|www\.|@|\d{6,}/i.test(text)) return { status: "ok", reason: null };
+
   try {
     const res = await gemini().models.generateContent({
       model: GEMINI_MODEL,
       contents: `You moderate a professional network for school principals, teachers and education vendors.
 Classify this ${context}. Allowed: normal professional posts, job ads, product listings, offers, questions, opinions.
 Not allowed: spam/mass promotion unrelated to education, scams (fees to apply, get-rich schemes), hate, harassment, sexual content, violence, personal attacks, fake or misleading claims.
+Be lenient: short captions, names, brand or school names, greetings, announcements and promotion of education products or services are "ok".
+Use "review" only when the text likely breaks a rule above, and "block" only for clear hate, harassment, sexual content or scams. When in doubt, answer "ok".
 
 TEXT:
 """${text.slice(0, 3000)}"""`,

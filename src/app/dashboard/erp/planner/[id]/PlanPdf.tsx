@@ -78,7 +78,7 @@ function PlanDocument({ doc, origin }: { doc: PlanDoc; origin: string }) {
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             {/* eslint-disable-next-line jsx-a11y/alt-text */}
             <Image src={`${origin}/educonnect-mark.png`} style={{ height: 20, width: 20, marginRight: 5 }} />
-            <Text style={{ fontSize: 12, fontWeight: 700, color: NAVY, letterSpacing: 0.4 }}>EDUCONNECT</Text>
+            <Text style={{ fontSize: 12, fontWeight: 700, color: NAVY, letterSpacing: 0.4 }}>EDU<Text style={{ color: "#0164d0" }}>CONNECT</Text></Text>
           </View>
           <Text style={st.small}>{doc.school}</Text>
         </View>

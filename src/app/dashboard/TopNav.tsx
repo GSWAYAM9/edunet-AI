@@ -95,7 +95,7 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-3 sm:px-6">
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="EduConnect home">
             <LogoMark size={38} />
-            <span className="hidden text-lg font-extrabold tracking-[0.02em] text-ink-900 xl:block">EDUCONNECT</span>
+            <span className="hidden text-lg font-extrabold tracking-[0.02em] xl:block"><span className="text-ink-950">EDU</span><span className="text-[#0164d0]">CONNECT</span></span>
           </Link>
           <div className="hidden min-w-0 max-w-xs flex-1 md:block lg:max-w-sm">{searchForm}</div>
           <button onClick={() => setMobileSearch((s) => !s)} className="ml-auto rounded-full p-2 text-ink-900/70 md:hidden" aria-label="Search">

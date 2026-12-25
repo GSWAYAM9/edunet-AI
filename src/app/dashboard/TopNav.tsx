@@ -97,8 +97,8 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
             <LogoMark size={38} />
             <span className="hidden text-lg font-extrabold tracking-[0.02em] xl:block"><span className="text-ink-950">EDU</span><span className="text-[#0164d0]">CONNECT</span></span>
           </Link>
-          <div className="hidden min-w-0 max-w-xs flex-1 md:block lg:max-w-sm">{searchForm}</div>
-          <button onClick={() => setMobileSearch((s) => !s)} className="ml-auto rounded-full p-2 text-ink-900/70 md:hidden" aria-label="Search">
+          <div className="hidden min-w-0 max-w-xs flex-1 lg:block xl:max-w-sm">{searchForm}</div>
+          <button onClick={() => setMobileSearch((s) => !s)} className="ml-auto rounded-full p-2 text-ink-900/70 md:ml-0 lg:hidden" aria-label="Search">
             {mobileSearch ? <X size={20} /> : <Search size={20} />}
           </button>
 
@@ -108,9 +108,9 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
               const active = isActive(i.href);
               return (
                 <Link key={i.href} href={i.href} {...ext(i.href)} title={i.label}
-                  className={`relative flex w-[4.75rem] flex-col items-center justify-center gap-0.5 border-b-2 text-[0.7rem] transition lg:w-[5.5rem] ${active ? "border-ink-900 text-ink-900" : "border-transparent text-ink-900/55 hover:text-ink-900"}`}>
+                  className={`relative flex w-[4.75rem] flex-col items-center justify-start gap-0.5 border-b-2 pt-2.5 text-[0.7rem] transition lg:w-[5.5rem] ${active ? "border-ink-900 text-ink-900" : "border-transparent text-ink-900/55 hover:text-ink-900"}`}>
                   <span className="relative"><i.icon size={22} strokeWidth={active ? 2.2 : 1.8} />{badge(i)}</span>
-                  <span className="max-w-full truncate px-1">{i.label}</span>
+                  <span className="line-clamp-2 max-w-full px-1 text-center leading-tight">{i.label}</span>
                 </Link>
               );
             })}
@@ -138,7 +138,7 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
             {me && <MeMenu user={user} roleLabel={roleLabel} isAdmin={isAdmin} logout={logout} />}
           </div>
         </div>
-        {mobileSearch && <div className="border-t border-ink-900/10 px-3 py-2 md:hidden">{searchForm}</div>}
+        {mobileSearch && <div className="border-t border-ink-900/10 px-3 py-2 lg:hidden">{searchForm}</div>}
       </header>
 
       {/* Mobile bottom tab bar */}

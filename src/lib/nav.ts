@@ -100,6 +100,7 @@ const top: Record<string, NavItem[]> = {
     { href: "/dashboard/requirements", label: "Requirements", icon: ClipboardCheck, ai: true },
     common.messaging,
     common.notifications,
+    { href: "/dashboard/vendors?tab=mine", label: "Products & Services", icon: Package },
     { href: "/dashboard/vendor/marketing", label: "Reach Schools", icon: Megaphone, ai: true },
   ],
 };

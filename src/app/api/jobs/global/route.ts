@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { query, queryOne } from "@/lib/db";
-import { GLOBAL_COUNTRIES, searchGlobalJobs } from "@/lib/global-jobs";
+import { GLOBAL_COUNTRIES, MAX_PAGES, searchGlobalJobs } from "@/lib/global-jobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ const Params = z.object({
   country: z.string().refine((c) => GLOBAL_COUNTRIES.includes(c), "Unsupported country"),
   city: z.string().max(60).optional(),
   keywords: z.string().max(80).optional(),
-  page: z.coerce.number().int().min(1).max(5).optional(),
+  page: z.coerce.number().int().min(1).max(MAX_PAGES).optional(),
 });
 
 const PER_HOUR = 40;
@@ -43,9 +43,12 @@ export async function GET(req: Request) {
   } catch (err) {
     const status = (err as { status?: number }).status;
     console.error("Global job search failed", status, (err as Error).message);
-    const quota = status === 429 && /quota|billing/i.test((err as Error).message ?? "");
-    const msg = quota
-      ? "Live worldwide search isn't switched on for this country yet. Please check back soon."
+    const m = (err as Error).message ?? "";
+    const timedOut = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError" || /aborted|timeout/i.test(m);
+    const msg = timedOut
+      ? "The search took too long. Please try again, or add a city or subject to narrow it."
+      : status === 429 && /quota|billing|RESOURCE_EXHAUSTED/i.test(m)
+      ? "Worldwide search has reached its Gemini usage limit for now. Please try again later."
       : status === 429
         ? "Live search is busy right now. Please try again in a minute."
         : "Live job search is temporarily unavailable. Please try again.";

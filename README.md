@@ -31,7 +31,7 @@ Each member gets a dashboard for their role (set at sign-up / onboarding):
 AI engines (`src/lib/matching.ts`, `src/lib/moderation.ts`); every match shows the reasons it was made:
 
 - **Job Matching AI**: ranks vacancies for each member (role, subject, board, city, experience), suggests candidates under Manage Job Posts, and notifies strong matches when a job is posted.
-- **Job Discovery AI**: live vacancies from permitted sources (Adzuna) for the member's role and country.
+- **Job Discovery AI**: live vacancies worldwide found by Google Gemini with Google Search grounding (title, employer, salary, description, requirements, dates, checked apply links), cached 6 hours.
 - **Vendor Matching AI**: schools post requirements; matching suppliers are notified, quote, and the school shortlists or accepts.
 - **Connection AI**: suggests people by mutual connections, city, board, role and subject.
 - **Education AI**: recommends courses, and competitions that fit the grades in the school's ERP.

@@ -4,11 +4,10 @@ import { query, queryOne } from "./db";
 import { gemini, GEMINI_MODEL } from "./gemini";
 
 /**
- * Live vacancies from outside the platform.
- *  - Adzuna job-search API (structured listings) for the countries it covers, when ADZUNA_APP_ID/KEY are set.
- *  - Otherwise Gemini with Google Search grounding. Only vacancies that Gemini ties to a real
- *    search result (grounding chunk) are kept, so nothing is invented.
- * Results are cached for 6 hours to keep API usage low.
+ * Live vacancies from outside the platform, found by Gemini with Google Search grounding.
+ * Only vacancies that Gemini ties to a real search result (grounding chunk) are kept, so nothing is invented.
+ * Apply links are checked: a link is used only if it is on a site Google Search actually returned and doesn't 404;
+ * otherwise the job's source page is linked instead. Results are cached for 6 hours to keep API usage low.
  */
 
 export type JobCategory = "principal" | "vice-principal" | "teacher" | "administrative";
@@ -17,13 +16,17 @@ export type GlobalJob = {
   employer: string | null;
   location: string | null;
   salary: string | null;
+  employmentType: string | null;
   posted: string | null;
-  summary: string | null;
-  url: string;
+  closing: string | null;
+  summary: string | null; // job description
+  requirements: string | null;
+  url: string; // where to apply
+  sourceUrl: string | null; // the page the vacancy was found on
   source: string;
 };
 export type GlobalSearch = {
-  provider: "adzuna" | "web";
+  provider: "web";
   jobs: GlobalJob[];
   searchWidget?: string | null; // Google Search suggestions (must be shown with grounded results)
   cached?: boolean;
@@ -38,94 +41,18 @@ export const GLOBAL_COUNTRIES = [
   "Italy", "Spain", "Poland", "South Africa", "Kenya", "Nigeria", "Egypt", "Brazil", "Mexico",
 ];
 
-const ADZUNA: Record<string, { cc: string; currency: string; lang?: "fr" | "de" | "nl" | "it" | "es" | "pl" | "pt" }> = {
-  "United States": { cc: "us", currency: "$" }, "United Kingdom": { cc: "gb", currency: "£" }, Canada: { cc: "ca", currency: "C$" },
-  Australia: { cc: "au", currency: "A$" }, "New Zealand": { cc: "nz", currency: "NZ$" }, India: { cc: "in", currency: "₹" },
-  Singapore: { cc: "sg", currency: "S$" }, "South Africa": { cc: "za", currency: "R" }, Germany: { cc: "de", currency: "€", lang: "de" },
-  France: { cc: "fr", currency: "€", lang: "fr" }, Netherlands: { cc: "nl", currency: "€", lang: "nl" }, Belgium: { cc: "be", currency: "€", lang: "fr" },
-  Switzerland: { cc: "ch", currency: "CHF ", lang: "de" }, Austria: { cc: "at", currency: "€", lang: "de" }, Italy: { cc: "it", currency: "€", lang: "it" },
-  Spain: { cc: "es", currency: "€", lang: "es" }, Poland: { cc: "pl", currency: "zł ", lang: "pl" }, Brazil: { cc: "br", currency: "R$", lang: "pt" },
-  Mexico: { cc: "mx", currency: "MX$", lang: "es" },
-};
-
-// Job titles schools use for each role, in the local language where it matters.
-// A listing is kept only if its title contains one of these.
-const TITLES: Record<string, Record<JobCategory, string[]>> = {
-  en: {
-    principal: ["principal", "headteacher", "head teacher", "head of school", "headmaster", "headmistress", "school director", "head of primary", "head of secondary", "superintendent"],
-    "vice-principal": ["vice principal", "vice-principal", "assistant principal", "deputy head", "depute head", "deputy principal", "assistant head", "deputy headteacher", "associate principal"],
-    teacher: ["teacher", "educator", "lecturer", "instructor", "tutor", "pgt", "tgt", "prt"],
-    administrative: ["administrator", "administrative", "admin", "office manager", "business manager", "bursar", "registrar", "admissions", "receptionist", "secretary", "operations manager", "finance officer", "hr officer", "clerk"],
-  },
-  fr: {
-    principal: ["directeur", "directrice", "chef d'établissement", "proviseur", "principal"],
-    "vice-principal": ["adjoint", "adjointe"],
-    teacher: ["enseignant", "enseignante", "professeur", "professeure", "formateur", "formatrice", "instituteur", "institutrice"],
-    administrative: ["secrétaire", "administratif", "administrative", "gestionnaire", "assistant", "assistante", "comptable", "intendant"],
-  },
-  de: {
-    principal: ["schulleiter", "schulleiterin", "schulleitung", "rektor", "rektorin", "direktor", "direktorin"],
-    "vice-principal": ["stellvertretend", "konrektor", "konrektorin", "stellvertretung"],
-    teacher: ["lehrer", "lehrerin", "lehrkraft", "lehrkräfte", "pädagoge", "pädagogin", "dozent", "dozentin"],
-    administrative: ["sekretär", "sekretärin", "verwaltung", "sachbearbeiter", "sachbearbeiterin", "büro"],
-  },
-  nl: {
-    principal: ["directeur", "schoolleider", "rector"], "vice-principal": ["adjunct", "conrector", "teamleider"],
-    teacher: ["docent", "leraar", "leerkracht", "onderwijzer"], administrative: ["administratief", "secretaresse", "medewerker administratie", "officemanager"],
-  },
-  it: {
-    principal: ["dirigente scolastico", "preside", "direttore"], "vice-principal": ["vicepreside", "vicario"],
-    teacher: ["insegnante", "docente", "professore", "professoressa", "educatore"], administrative: ["segreteria", "amministrativo", "amministrativa", "impiegato"],
-  },
-  es: {
-    principal: ["director", "directora"], "vice-principal": ["subdirector", "subdirectora", "jefe de estudios"],
-    teacher: ["profesor", "profesora", "maestro", "maestra", "docente", "educador"], administrative: ["administrativo", "administrativa", "secretario", "secretaria", "auxiliar"],
-  },
-  pl: {
-    principal: ["dyrektor"], "vice-principal": ["wicedyrektor"], teacher: ["nauczyciel", "nauczycielka", "lektor"], administrative: ["sekretarz", "administracja", "referent", "specjalista"],
-  },
-  pt: {
-    principal: ["diretor", "diretora"], "vice-principal": ["vice-diretor", "vice-diretora", "coordenador"],
-    teacher: ["professor", "professora", "docente", "educador"], administrative: ["secretário", "secretária", "administrativo", "assistente"],
-  },
-};
-// Exact job titles searched in Adzuna's title field (up to 3 per search), per language / country.
-const TITLE_QUERIES: Record<string, Record<JobCategory, string[]>> = {
-  en: { principal: ["principal", "head of school", "headmaster"], "vice-principal": ["vice principal", "assistant principal", "deputy principal"], teacher: ["teacher"], administrative: ["school administrator", "school office", "school business manager"] },
-  gb: { principal: ["headteacher", "head teacher", "principal"], "vice-principal": ["deputy headteacher", "assistant headteacher", "vice principal"], teacher: ["teacher"], administrative: ["school administrator", "school business manager", "school office"] },
-  us: { principal: ["principal", "head of school", "superintendent"], "vice-principal": ["assistant principal", "vice principal", "dean of students"], teacher: ["teacher"], administrative: ["school secretary", "school administrative", "registrar"] },
-  fr: { principal: ["directeur d'école", "chef d'établissement", "proviseur"], "vice-principal": ["proviseur adjoint", "principal adjoint", "directeur adjoint"], teacher: ["professeur", "enseignant"], administrative: ["secrétaire scolaire", "secrétaire d'établissement", "gestionnaire"] },
-  de: { principal: ["schulleiter", "schulleitung", "rektor"], "vice-principal": ["stellvertretende schulleitung", "konrektor", "stellvertretender schulleiter"], teacher: ["lehrer", "lehrkraft"], administrative: ["schulsekretär", "schulverwaltung", "sekretariat schule"] },
-  nl: { principal: ["directeur basisschool", "schoolleider", "rector"], "vice-principal": ["adjunct-directeur", "conrector", "teamleider onderwijs"], teacher: ["docent", "leerkracht"], administrative: ["administratief medewerker onderwijs", "officemanager school"] },
-  it: { principal: ["dirigente scolastico", "preside", "direttore didattico"], "vice-principal": ["vicepreside", "collaboratore del dirigente"], teacher: ["insegnante", "docente"], administrative: ["segreteria scolastica", "assistente amministrativo"] },
-  es: { principal: ["director de colegio", "director escolar", "director académico"], "vice-principal": ["subdirector", "jefe de estudios"], teacher: ["profesor", "maestro"], administrative: ["administrativo colegio", "secretaria colegio"] },
-  pl: { principal: ["dyrektor szkoły", "dyrektor przedszkola"], "vice-principal": ["wicedyrektor"], teacher: ["nauczyciel"], administrative: ["sekretarz szkoły", "sekretarka szkoła"] },
-  pt: { principal: ["diretor escolar", "diretor de escola", "diretora escolar"], "vice-principal": ["vice-diretor", "coordenador pedagógico"], teacher: ["professor"], administrative: ["secretário escolar", "auxiliar administrativo escola"] },
-};
-
-// Titles that look like a match but are a different job.
-const EXCLUDE: Record<JobCategory, RegExp> = {
-  principal: /assistant|deputy|depute|vice|expert|specialist|domain|examiner|moderator|principal teacher|principal lecturer|associate|adjoint|stellvertret|personal assistant|\bpa to\b|clerk|partnership|nautical|engineer|developer|consultant|analyst|scientist|architect|software|\bdata\b|product|investigator|accountant|financ|commercial|sales|marketing|recruit/,
-  "vice-principal": /executive assistant|assistant to|personal assistant|\bpa to\b|clerk|engineer|developer|software|sales|recruit/,
-  teacher: /recruit|sales|marketing|engineer|developer|manager(?! .*school)/,
-  administrative: /teacher|lehrer|enseignant|professeur|engineer|developer|sales/,
-};
-
-// Words that show an administrative job is at a school, not anywhere else.
-const SCHOOL_WORDS = ["school", "academy", "college", "education", "pupil", "student", "district", "isd", "usd", "école", "ecole", "collège", "lycée", "établissement", "schule", "gymnasium", "grundschule", "scuola", "istituto", "colegio", "escuela", "szkoła", "przedszkol", "escola", "university", "vidyalaya", "cbse", "icse"];
-
-const norm = (t: string) => t.toLowerCase().normalize("NFC");
-function titleMatches(title: string, cat: JobCategory, lang: string) {
-  const t = norm(title);
-  const words = [...(TITLES[lang]?.[cat] ?? []), ...(lang === "en" ? [] : TITLES.en[cat])];
-  if (!words.some((w) => t.includes(norm(w)))) return false;
-  // "Principal" is also a seniority level in tech/finance; teacher roles exclude coaches for sport clubs etc.
-  return !EXCLUDE[cat].test(t);
-}
+export const MAX_PAGES = 3;
 
 const ROLE_LABEL: Record<JobCategory, string> = {
   principal: "principal / head of school", "vice-principal": "vice principal / deputy head", teacher: "teacher", administrative: "school administrative / office staff",
 };
+
+/** Each "page" searches a different kind of source, so "More results" brings genuinely new vacancies. */
+const PAGE_FOCUS = [
+  "Search major job boards and education job sites (for example LinkedIn Jobs, Indeed, TES, Naukri, Bayt, GulfTalent, SchoolSpring, Seek, TeachAway, Search Associates).",
+  "Search schools' own careers / vacancies pages, school group career sites and government or district school job portals.",
+  "Search education recruitment agencies and international school recruitment sites, and newer postings not on the biggest job boards.",
+];
 
 const TTL_HOURS = 6;
 
@@ -136,23 +63,19 @@ const ensureCache = () =>
     cacheReady = null;
     throw e;
   }));
-const clean = (s: unknown) => (typeof s === "string" ? s.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() : "");
-
-export function isAdzunaConfigured() {
-  return Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY);
-}
+const clean = (s: unknown) => (typeof s === "string" ? s.replace(/<[^>]+>/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim() : "");
+const dash = (v: string | undefined) => (v && !/^(-|–|n\/?a|not (stated|specified|listed|given|disclosed)|unknown|none)$/i.test(v) ? v : null);
+const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 
 export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   const params = {
     category: p.category,
     country: p.country.trim(),
-    city: (p.city ?? "").trim(),
+    city: (p.city ?? "").trim().slice(0, 60),
     keywords: (p.keywords ?? "").trim().slice(0, 80),
-    page: Math.min(Math.max(p.page ?? 1, 1), 5),
+    page: Math.min(Math.max(p.page ?? 1, 1), MAX_PAGES),
   };
-  const useAdzuna = isAdzunaConfigured() && Boolean(ADZUNA[params.country]);
-  const provider: GlobalSearch["provider"] = useAdzuna ? "adzuna" : "web";
-  const key = createHash("sha256").update(JSON.stringify({ v: 4, provider, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 5, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -161,16 +84,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   );
   if (cached) return { ...cached.data, cached: true };
 
-  let result: GlobalSearch = useAdzuna ? await fromAdzuna(params) : await fromWeb(params);
-  // Adzuna sometimes has nothing for niche searches; fall back to the web.
-  if (useAdzuna && result.jobs.length === 0) {
-    try {
-      result = await fromWeb(params);
-    } catch {
-      result = { provider: "adzuna", jobs: [], note: "No open vacancies match this search right now. Try a broader keyword, another city, or no city." };
-    }
-  }
-
+  const result = await fromWeb(params);
   if (result.jobs.length) {
     await query(
       `INSERT INTO ext_job_cache (key, data, fetched_at) VALUES ($1,$2,now())
@@ -181,132 +95,133 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   return result;
 }
 
-async function fromAdzuna(p: Required<GlobalParams>): Promise<GlobalSearch> {
-  const meta = ADZUNA[p.country];
-  const lang = meta.lang ?? "en";
-  const money = (n: unknown) => (typeof n === "number" && n > 0 ? `${meta.currency}${Math.round(n).toLocaleString("en-US")}` : null);
-
-  const queries = (TITLE_QUERIES[meta.cc] ?? TITLE_QUERIES[lang] ?? TITLE_QUERIES.en)[p.category];
-  const call = async (titleOnly: string, education: boolean) => {
-    const url = new URL(`https://api.adzuna.com/v1/api/jobs/${meta.cc}/search/${p.page}`);
-    const q: Record<string, string> = {
-      app_id: process.env.ADZUNA_APP_ID!,
-      app_key: process.env.ADZUNA_APP_KEY!,
-      results_per_page: "30",
-      title_only: titleOnly,
-      sort_by: "date",
-      "content-type": "application/json",
-    };
-    if (p.keywords) q.what = p.keywords;
-    if (p.city) q.where = p.city;
-    if (education) q.category = "teaching-jobs";
-    url.search = new URLSearchParams(q).toString();
-    const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: "no-store" });
-    if (!res.ok) throw Object.assign(new Error(`Adzuna error ${res.status}`), { status: res.status });
-    return ((await res.json()) as { results?: Record<string, unknown>[] }).results ?? [];
-  };
-
-  // One search per job title, run together, then merged (newest first, duplicates removed).
-  const run = (education: boolean) => Promise.allSettled(queries.slice(0, 3).map((t) => call(t, education)));
-  let batches = await run(p.category !== "administrative");
-  const total = batches.reduce((n, b) => n + (b.status === "fulfilled" ? b.value.length : 0), 0);
-  if (total < 5 && p.category !== "administrative") batches = await run(false); // country without that category
-  if (batches.every((b) => b.status === "rejected")) throw (batches[0] as PromiseRejectedResult).reason;
-  const seen = new Set<string>();
-  const raw = batches
-    .flatMap((b) => (b.status === "fulfilled" ? b.value : []))
-    .filter((r) => {
-      const company = (r.company as { display_name?: string } | undefined)?.display_name ?? "";
-      const place = (r.location as { display_name?: string } | undefined)?.display_name ?? "";
-      const k = norm(`${clean(r.title)}|${company}|${place}`);
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .sort((a, b) => String(b.created ?? "").localeCompare(String(a.created ?? "")));
-
-  const jobs: GlobalJob[] = raw
-    .map((r) => {
-      const min = money(r.salary_min);
-      const max = money(r.salary_max);
-      return {
-        title: clean(r.title),
-        employer: clean((r.company as { display_name?: string } | undefined)?.display_name) || null,
-        location: clean((r.location as { display_name?: string } | undefined)?.display_name) || p.country,
-        salary: min && max && min !== max ? `${min} – ${max} / year` : min ? `${min} / year` : null,
-        posted: typeof r.created === "string" ? r.created.slice(0, 10) : null,
-        summary: clean(r.description).slice(0, 260) || null,
-        url: String(r.redirect_url ?? ""),
-        source: "Adzuna",
-        category: String((r.category as { tag?: string } | undefined)?.tag ?? ""),
-      };
-    })
-    .filter((j) => j.title && j.url.startsWith("http") && titleMatches(j.title, p.category, lang))
-    .filter((j) => {
-      // Must be an education job: Adzuna's teaching category, or school words in the advert.
-      const text = norm(`${j.title} ${j.employer ?? ""} ${j.summary ?? ""}`);
-      return (p.category !== "administrative" && j.category === "teaching-jobs") || SCHOOL_WORDS.some((w) => text.includes(w));
-    })
-    .slice(0, 20)
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    .map(({ category: _c, ...j }) => j);
-  return { provider: "adzuna", jobs };
+/** Google's grounding links are redirects; follow one hop to get the real page address. */
+async function resolveRedirect(uri: string): Promise<string> {
+  if (!/vertexaisearch\.cloud\.google\.com/.test(uri)) return uri;
+  try {
+    const r = await fetch(uri, { redirect: "manual", signal: AbortSignal.timeout(5_000), cache: "no-store" });
+    const loc = r.headers.get("location");
+    return loc && /^https?:\/\//.test(loc) ? loc : uri;
+  } catch {
+    return uri;
+  }
 }
+
+/** True unless the page clearly doesn't exist. Job sites often block bots (403 etc.), which still counts as "exists". */
+async function linkWorks(url: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, {
+      method: "GET", redirect: "follow", signal: AbortSignal.timeout(6_000), cache: "no-store",
+      headers: { "user-agent": "Mozilla/5.0 (compatible; EduConnectJobCheck/1.0)", accept: "text/html" },
+    });
+    r.body?.cancel().catch(() => {});
+    return r.status !== 404 && r.status !== 410;
+  } catch {
+    return true; // timeouts / network blocks: can't tell, so don't throw the link away
+  }
+}
+
+type Draft = { fields: string[]; desc: string; req: string; lines: string[] };
 
 async function fromWeb(p: Required<GlobalParams>): Promise<GlobalSearch> {
   const place = [p.city, p.country].filter(Boolean).join(", ");
   const role = [p.keywords, ROLE_LABEL[p.category]].filter(Boolean).join(" ");
   const prompt = `Use Google Search to find school job vacancies for: ${role} in ${place}.
-Today's date: ${new Date().toISOString().slice(0, 10)}. Only include vacancies that are currently open (not expired) and advertised on a real web page you found.
-List up to 10. Output one vacancy per line in exactly this format, and nothing else:
-JOB: <job title> | <school or employer> | <city, country> | <salary, or -> | <date posted or closing date, or ->
+Today's date: ${new Date().toISOString().slice(0, 10)}.
+${PAGE_FOCUS[p.page - 1]}
+Rules:
+- Only include vacancies that are currently open (closing date not passed) and advertised on a real web page you found in the search results.
+- Never invent a vacancy, salary, date or link. If a detail isn't on the page, write -.
+- The apply link must be the exact address of the vacancy or application page as shown in your search results.
+List up to 10 vacancies. For each vacancy output exactly these three lines and nothing else:
+JOB: <job title> | <school or employer> | <city, country> | <salary as advertised, with currency, or -> | <full-time / part-time / contract, or -> | <date posted, or -> | <closing date, or -> | <apply link>
+DESC: <2-3 sentence description of the role and the school, from the advert>
+REQ: <key requirements: qualifications, experience, curriculum, or ->
 If you find no open vacancies, output exactly: NONE`;
 
   const res = await gemini().models.generateContent({
     model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
     contents: prompt,
-    config: { tools: [{ googleSearch: {} }], abortSignal: AbortSignal.timeout(35_000) },
+    config: { tools: [{ googleSearch: {} }], abortSignal: AbortSignal.timeout(45_000) },
   });
 
   const md = res.candidates?.[0]?.groundingMetadata;
   const chunks = md?.groundingChunks ?? [];
   const supports = md?.groundingSupports ?? [];
-  const lines = (res.text ?? "").split("\n").map((l) => l.trim()).filter((l) => /^\**JOB:/i.test(l));
 
-  const seen = new Set<string>();
-  const jobs: GlobalJob[] = [];
-  for (const line of lines) {
-    // Find the search results Gemini says this line came from.
+  // Group the reply into vacancies: a JOB line followed by its DESC / REQ lines.
+  const drafts: Draft[] = [];
+  for (const raw of (res.text ?? "").split("\n")) {
+    const l = raw.trim().replace(/^[-*\d.)\s]+(?=\**(JOB|DESC|REQ):)/i, "");
+    const m = l.match(/^\**(JOB|DESC|REQ):\**\s*(.*)$/i);
+    if (!m) continue;
+    const kind = m[1].toUpperCase();
+    if (kind === "JOB") drafts.push({ fields: m[2].split("|").map(clean), desc: "", req: "", lines: [l] });
+    else if (drafts.length) {
+      const d = drafts[drafts.length - 1];
+      d.lines.push(l);
+      if (kind === "DESC") d.desc = clean(m[2]);
+      else d.req = clean(m[2]);
+    }
+  }
+
+  // Which search results back each vacancy?
+  const backing = (d: Draft) => {
     const idx = supports
       .filter((s) => {
         const t = (s.segment?.text ?? "").trim();
-        return t.length > 8 && (line.includes(t) || t.includes(line.replace(/^\**JOB:\s*/i, "").slice(0, 40)));
+        return t.length > 8 && d.lines.some((line) => line.includes(t) || t.includes(line.slice(0, 50)));
       })
       .flatMap((s) => s.groundingChunkIndices ?? []);
-    const chunk = idx.map((i) => chunks[i]?.web).find((w) => w?.uri);
-    if (!chunk?.uri) continue; // not backed by a real search result → drop it
+    return [...new Set(idx)].map((i) => chunks[i]?.web).filter((w): w is NonNullable<typeof w> => Boolean(w?.uri));
+  };
 
-    const [title, employer, location, salary, posted] = line.replace(/^\**JOB:\s*/i, "").replace(/\*+$/, "").split("|").map((x) => clean(x));
-    if (!title) continue;
-    const dedupe = `${title}|${employer}`.toLowerCase();
-    if (seen.has(dedupe)) continue;
-    seen.add(dedupe);
-    const dash = (v: string) => (v && v !== "-" ? v : null);
-    jobs.push({
-      title,
-      employer: dash(employer),
-      location: dash(location) ?? place,
-      salary: dash(salary),
-      posted: dash(posted),
-      summary: null,
-      url: chunk.uri,
-      source: chunk.domain || chunk.title || "web",
-    });
-  }
+  const seen = new Set<string>();
+  const candidates = drafts
+    .map((d) => ({ d, webs: backing(d) }))
+    .filter(({ d, webs }) => {
+      if (!webs.length || !d.fields[0]) return false; // not backed by a real search result → drop it
+      const k = `${d.fields[0]}|${d.fields[1] ?? ""}`.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, 10);
+
+  const jobs = await Promise.all(
+    candidates.map(async ({ d, webs }): Promise<GlobalJob> => {
+      const [title, employer, location, salary, type, posted, closing, ...rest] = d.fields;
+      const sourceUrls = await Promise.all(webs.slice(0, 3).map((w) => resolveRedirect(w.uri!)));
+      const sourceUrl = sourceUrls.find((u) => !/vertexaisearch/.test(u)) ?? sourceUrls[0];
+      const domains = new Set([...webs.map((w) => (w.domain || w.title || "").replace(/^www\./, "").toLowerCase()), ...sourceUrls.map(host)].filter(Boolean));
+
+      // Use Gemini's apply link only if it is on a site Google Search returned for this vacancy and it isn't a dead page.
+      const proposed = (rest.join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
+      const h = proposed ? host(proposed) : "";
+      const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
+      const apply = proposed && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+
+      return {
+        title,
+        employer: dash(employer),
+        location: dash(location) ?? place,
+        salary: dash(salary),
+        employmentType: dash(type),
+        posted: dash(posted),
+        closing: dash(closing),
+        summary: dash(d.desc),
+        requirements: dash(d.req),
+        url: apply,
+        sourceUrl: sourceUrl !== apply ? sourceUrl : null,
+        source: (/vertexaisearch/.test(apply) ? "" : host(apply)) || (webs[0].domain || webs[0].title || "web").replace(/^www\./, ""),
+      };
+    }),
+  );
+
   return {
     provider: "web",
     jobs,
     searchWidget: md?.searchEntryPoint?.renderedContent ?? null,
-    note: jobs.length ? undefined : "No open vacancies found on the web for this search right now.",
+    note: jobs.length ? undefined : "No open vacancies found on the web for this search right now. Try a broader keyword, another city, or no city.",
   };
 }

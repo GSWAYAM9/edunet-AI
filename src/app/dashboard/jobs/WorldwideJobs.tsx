@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Building2, CalendarDays, ExternalLink, Globe, LoaderCircle, MapPin, Search, Wallet } from "lucide-react";
+import { Briefcase, Building2, CalendarClock, CalendarDays, ExternalLink, Globe, LoaderCircle, MapPin, Search, Wallet } from "lucide-react";
 
-type Job = { title: string; employer: string | null; location: string | null; salary: string | null; posted: string | null; summary: string | null; url: string; source: string };
-type Result = { provider: "adzuna" | "web"; jobs: Job[]; searchWidget?: string | null; cached?: boolean; note?: string };
+type Job = { title: string; employer: string | null; location: string | null; salary: string | null; employmentType?: string | null; posted: string | null; closing?: string | null; summary: string | null; requirements?: string | null; url: string; sourceUrl?: string | null; source: string };
+type Result = { provider: "web"; jobs: Job[]; searchWidget?: string | null; cached?: boolean; note?: string };
 
 const CATS = [["principal", "Principal / Head of School"], ["vice-principal", "Vice Principal / Deputy Head"], ["teacher", "Teacher"], ["administrative", "Administrative"]] as const;
 
@@ -23,6 +23,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Search failed.");
       setResult(data);
+      if (nextPage !== page) window.scrollTo({ top: 0, behavior: "smooth" });
       setPage(nextPage);
     } catch (e) {
       setError((e as Error).message);
@@ -61,16 +62,16 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
 
       <p className="mb-5 flex items-start gap-2 text-xs text-ink-900/55">
         <Globe size={14} className="mt-0.5 shrink-0" />
-        Live vacancies from job sites and school websites worldwide. You apply on the employer&apos;s own site; always check details there.
+        Google Gemini searches job sites, school websites and recruiters worldwide in real time. You apply on the employer&apos;s own site; always check the details there before applying.
       </p>
 
       {error && <p className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
-      {loading && !result && <p className="flex items-center gap-2 text-sm text-ink-900/60"><LoaderCircle size={16} className="animate-spin" /> Searching live vacancies… this can take up to 20 seconds.</p>}
+      {loading && !result && <p className="flex items-center gap-2 text-sm text-ink-900/60"><LoaderCircle size={16} className="animate-spin" /> Gemini is searching the web for live vacancies… this can take up to 40 seconds.</p>}
 
       {result && (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-900/60">
-            <span>{result.jobs.length} live vacanc{result.jobs.length === 1 ? "y" : "ies"} · {result.provider === "adzuna" ? "via Adzuna" : "via Google Search"}{result.cached ? " · updated in the last few hours" : ""}</span>
+            <span>{result.jobs.length} live vacanc{result.jobs.length === 1 ? "y" : "ies"} · found by Google Gemini with Google Search{result.cached ? " · updated in the last few hours" : ""}</span>
             {loading && <LoaderCircle size={15} className="animate-spin" />}
           </div>
           {result.jobs.length === 0 ? (
@@ -89,20 +90,30 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {j.location && <span className="chip"><MapPin size={12} /> {j.location}</span>}
                     {j.salary && <span className="chip bg-emerald-50 text-emerald-700"><Wallet size={12} /> {j.salary}</span>}
-                    {j.posted && <span className="chip"><CalendarDays size={12} /> {j.posted}</span>}
+                    {j.employmentType && <span className="chip"><Briefcase size={12} /> {j.employmentType}</span>}
+                    {j.posted && <span className="chip"><CalendarDays size={12} /> Posted {j.posted}</span>}
+                    {j.closing && <span className="chip bg-amber-50 text-amber-800"><CalendarClock size={12} /> Closes {j.closing}</span>}
                   </div>
-                  {j.summary && <p className="mt-3 text-sm text-ink-900/70">{j.summary}…</p>}
-                  <a href={j.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm mt-4 w-fit">
-                    View &amp; apply <ExternalLink size={13} />
-                  </a>
+                  {j.summary && <p className="mt-3 text-sm leading-relaxed text-ink-900/75">{j.summary}</p>}
+                  {j.requirements && <p className="mt-2 text-sm text-ink-900/65"><b className="font-semibold text-ink-900/80">Requirements:</b> {j.requirements}</p>}
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <a href={j.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm w-fit">
+                      Apply <ExternalLink size={13} />
+                    </a>
+                    {j.sourceUrl && (
+                      <a href={j.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm w-fit">
+                        View advert <ExternalLink size={13} />
+                      </a>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
           )}
-          {result.provider === "adzuna" && result.jobs.length >= 20 && (
+          {result.jobs.length > 0 && (
             <div className="mt-5 flex justify-center gap-2">
               {page > 1 && <button className="btn-ghost" disabled={loading} onClick={() => search(page - 1)}>← Previous</button>}
-              {page < 5 && <button className="btn-ghost" disabled={loading} onClick={() => search(page + 1)}>More results →</button>}
+              {page < 3 && <button className="btn-ghost" disabled={loading} onClick={() => search(page + 1)}>More results →</button>}
             </div>
           )}
           {result.searchWidget && (

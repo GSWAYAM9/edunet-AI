@@ -31,6 +31,7 @@ export type GlobalSearch = {
   searchWidget?: string | null; // Google Search suggestions (must be shown with grounded results)
   cached?: boolean;
   note?: string;
+  diag?: Record<string, unknown>; // admin-only troubleshooting info (stripped for everyone else)
 };
 export type GlobalParams = { category: JobCategory; country: string; city?: string; keywords?: string; page?: number };
 
@@ -89,7 +90,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     await query(
       `INSERT INTO ext_job_cache (key, data, fetched_at) VALUES ($1,$2,now())
        ON CONFLICT (key) DO UPDATE SET data=EXCLUDED.data, fetched_at=now()`,
-      [key, JSON.stringify(result)],
+      [key, JSON.stringify({ ...result, diag: undefined })],
     );
   }
   return result;
@@ -176,13 +177,36 @@ If you find no open vacancies, output exactly: NONE`;
     return [...new Set(idx)].map((i) => chunks[i]?.web).filter((w): w is NonNullable<typeof w> => Boolean(w?.uri));
   };
 
+  const allDomains = chunks.map((c) => (c.web?.domain || c.web?.title || "").replace(/^www\./, "").toLowerCase()).filter(Boolean);
+  const urlIn = (d: Draft) => (d.fields.slice(7).join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
+  const today = new Date().toISOString().slice(0, 10);
+  const isoDate = (v: string | undefined) => {
+    const t = v ? Date.parse(v) : NaN;
+    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
+  };
+  const dropped: Record<string, number> = {};
+  const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
   const candidates = drafts
-    .map((d) => ({ d, webs: backing(d) }))
+    .map((d) => {
+      let webs = backing(d);
+      // Not tied to a sentence of the reply, but the apply link is on a site Google Search returned: keep it, backed by that site.
+      if (!webs.length) {
+        const h = host(urlIn(d) ?? "");
+        if (h) webs = chunks.map((c) => c.web).filter((w): w is NonNullable<typeof w> => {
+          const dm = (w?.domain || w?.title || "").replace(/^www\./, "").toLowerCase();
+          return Boolean(w?.uri && dm && (h === dm || h.endsWith(`.${dm}`)));
+        });
+      }
+      return { d, webs };
+    })
     .filter(({ d, webs }) => {
-      if (!webs.length || !d.fields[0]) return false; // not backed by a real search result → drop it
+      if (!d.fields[0]) return drop("no title");
+      if (!webs.length) return drop("not backed by a search result");
+      const closes = isoDate(d.fields[6]);
+      if (closes && closes < today) return drop("closing date passed");
       const k = `${d.fields[0]}|${d.fields[1] ?? ""}`.toLowerCase();
-      if (seen.has(k)) return false;
+      if (seen.has(k)) return drop("duplicate");
       seen.add(k);
       return true;
     })
@@ -207,7 +231,7 @@ If you find no open vacancies, output exactly: NONE`;
         location: dash(location) ?? place,
         salary: dash(salary),
         employmentType: dash(type),
-        posted: dash(posted),
+        posted: (() => { const iso = isoDate(posted); return iso && iso > today ? null : dash(posted); })(),
         closing: dash(closing),
         summary: dash(d.desc),
         requirements: dash(d.req),
@@ -218,15 +242,17 @@ If you find no open vacancies, output exactly: NONE`;
     }),
   );
 
-  console.log("[worldwide-jobs]", JSON.stringify({
-    q: `${role} | ${place} | p${p.page}`, drafts: drafts.length, kept: jobs.length, chunks: chunks.length, supports: supports.length,
-    domains: chunks.slice(0, 8).map((c) => c.web?.domain || c.web?.title),
-    sample: jobs.length ? undefined : (res.text ?? "").slice(0, 1500),
-  }));
+  const diag = {
+    query: `${role} | ${place} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
+    drafts: drafts.length, kept: jobs.length, dropped, chunks: chunks.length, supports: supports.length, domains: allDomains.slice(0, 12),
+    reply: (res.text ?? "").slice(0, 2500),
+  };
+  console.log("[worldwide-jobs]", JSON.stringify({ ...diag, reply: jobs.length ? undefined : diag.reply.slice(0, 800) }));
   return {
     provider: "web",
     jobs,
     searchWidget: md?.searchEntryPoint?.renderedContent ?? null,
     note: jobs.length ? undefined : "No open vacancies found on the web for this search right now. Try a broader keyword, another city, or no city.",
+    diag,
   };
 }

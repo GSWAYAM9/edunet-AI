@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { query, queryOne } from "@/lib/db";
 import { GLOBAL_COUNTRIES, MAX_PAGES, searchGlobalJobs } from "@/lib/global-jobs";
+import { isAdminEmail } from "@/lib/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,8 @@ export async function GET(req: Request) {
     if (!result.cached) {
       await query(`INSERT INTO ai_messages (user_id, channel, role, content) VALUES ($1,'jobs','user',$2)`, [session.user.id, JSON.stringify(parsed.data)]);
     }
-    return NextResponse.json(result);
+    const { diag, ...pub } = result;
+    return NextResponse.json(isAdminEmail(session.user.email) && new URL(req.url).searchParams.has("debug") ? { ...pub, diag } : pub);
   } catch (err) {
     const status = (err as { status?: number }).status;
     console.error("Global job search failed", status, (err as Error).message);

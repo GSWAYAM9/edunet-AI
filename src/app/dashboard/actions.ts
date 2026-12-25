@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { todayISO } from "@/lib/time";
 import { moderate } from "@/lib/moderation";
 import { notify, notifyMany } from "@/lib/notify";
 import { candidatesForJob, vendorsForRequirement, marketingTargets, vendorCategories } from "@/lib/matching";
@@ -387,71 +386,3 @@ export async function markNotificationsRead() {
   revalidatePath("/dashboard", "layout");
 }
 
-// ───────── School ERP (every query is scoped to owner_id) ─────────
-export async function erpAddStudent(fd: FormData) {
-  const u = await requireUser();
-  const status = s(fd, "admission_status", 20) === "applied" ? "applied" : "enrolled";
-  await query(
-    `INSERT INTO erp_students (owner_id, name, grade, section, guardian, phone, admission_status, fee_total, fee_paid, transport_route)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [u.id, req(fd, "name", 120), req(fd, "grade", 20), s(fd, "section", 10) || null, s(fd, "guardian", 120) || null,
-     s(fd, "phone", 30) || null, status, Math.max(0, n(fd, "fee_total")), Math.max(0, n(fd, "fee_paid")), s(fd, "transport_route", 80) || null],
-  );
-  revalidatePath("/dashboard/erp");
-}
-
-export async function erpSetAdmission(fd: FormData) {
-  const u = await requireUser();
-  const status = req(fd, "status", 20);
-  if (!["applied", "enrolled", "withdrawn"].includes(status)) throw new Error("Bad status");
-  await query(`UPDATE erp_students SET admission_status=$1 WHERE id=$2 AND owner_id=$3`, [status, id(fd), u.id]);
-  revalidatePath("/dashboard/erp");
-}
-
-export async function erpRecordPayment(fd: FormData) {
-  const u = await requireUser();
-  const amount = n(fd, "amount");
-  if (amount <= 0) throw new Error("Amount must be positive");
-  await query(`UPDATE erp_students SET fee_paid = LEAST(fee_total, fee_paid + $1) WHERE id=$2 AND owner_id=$3`, [amount, id(fd), u.id]);
-  revalidatePath("/dashboard/erp");
-}
-
-export async function erpSaveAttendance(fd: FormData) {
-  const u = await requireUser();
-  const day = req(fd, "day", 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Bad date");
-  const students = await query<{ id: number }>(`SELECT id FROM erp_students WHERE owner_id=$1 AND admission_status='enrolled'`, [u.id]);
-  for (const st of students) {
-    const status = s(fd, `att_${st.id}`, 10);
-    if (!["present", "absent", "late"].includes(status)) continue;
-    await query(
-      `INSERT INTO erp_attendance (student_id, day, status) VALUES ($1,$2,$3)
-       ON CONFLICT (student_id, day) DO UPDATE SET status=EXCLUDED.status`,
-      [st.id, day, status],
-    );
-  }
-  revalidatePath("/dashboard/erp");
-}
-
-export async function erpAddStaff(fd: FormData) {
-  const u = await requireUser();
-  await query(`INSERT INTO erp_staff (owner_id, name, role, department, salary, phone, joined_on) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [u.id, req(fd, "name", 120), req(fd, "role", 60), s(fd, "department", 60) || null, Math.max(0, n(fd, "salary")),
-     s(fd, "phone", 30) || null, s(fd, "joined_on", 10) || todayISO()]);
-  revalidatePath("/dashboard/erp");
-}
-
-export async function erpAddRoute(fd: FormData) {
-  const u = await requireUser();
-  await query(`INSERT INTO erp_routes (owner_id, name, vehicle, driver, stops) VALUES ($1,$2,$3,$4,$5)`,
-    [u.id, req(fd, "name", 80), s(fd, "vehicle", 60) || null, s(fd, "driver", 80) || null, s(fd, "stops", 500) || null]);
-  revalidatePath("/dashboard/erp");
-}
-
-export async function erpDelete(fd: FormData) {
-  const u = await requireUser();
-  const table = { student: "erp_students", staff: "erp_staff", route: "erp_routes" }[s(fd, "kind", 10)];
-  if (!table) throw new Error("Bad kind");
-  await query(`DELETE FROM ${table} WHERE id=$1 AND owner_id=$2`, [id(fd), u.id]);
-  revalidatePath("/dashboard/erp");
-}

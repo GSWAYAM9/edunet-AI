@@ -33,7 +33,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Link href="/dashboard/erp?tab=academics" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900/60 hover:text-ink-900"><ArrowLeft size={15} /> Academics</Link>
+      <Link href="/dashboard" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900/60 hover:text-ink-900"><ArrowLeft size={15} /> Home</Link>
       <PageHeader icon={CalendarRange} accent="bg-violet-500" title="Academic Planner"
         subtitle={`Structured schemes of work and lesson plans for ${u.organization ?? "your school"}, aligned to your board and timetable. Download any plan as a PDF.`} />
       <PlannerForm grade={sp.grade ?? ""} section={sp.section ?? ""} board={BOARDS.includes(u.board ?? "") ? u.board! : "CBSE"} boards={BOARDS}

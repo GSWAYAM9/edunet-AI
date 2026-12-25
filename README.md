@@ -16,7 +16,7 @@ A Nilaa AI × Go4Guru platform: LinkedIn + Education Marketplace + AI-powered Sc
 | Principals Network | Feed (post / like), find people, follow, direct messages |
 | Global Job Portal | Browse & filter (incl. accommodation), apply, post vacancies, manage applicants |
 | Vendor Marketplace | Browse, request quotations, vendors list products and see leads |
-| School ERP | Admissions, students, fees, attendance, academics, HR & staff, transport (private per account) |
+| My School | Links to the Nilaa AI School ERP at https://schoolerp.nilaaai.com/ (opens in a new tab). The Academic Planner stays in EduConnect. |
 | AI Teacher | Gemini tutor for NCERT/CBSE, ICSE, IB, IGCSE, NEET and IIT-JEE |
 | Competitive Exams, Tours, Teacher Development, Partnerships, Events | Filter, register / enquire / enrol / RSVP, post opportunities, host events |
 
@@ -37,13 +37,6 @@ AI engines (`src/lib/matching.ts`, `src/lib/moderation.ts`); every match shows t
 - **Education AI**: recommends courses, and competitions that fit the grades in the school's ERP.
 - **Content Moderation AI**: rules + Gemini screen posts, jobs, listings, offers, requirements and messages to strangers. Abuse is blocked; suspected spam/scams are held for the admin queue (Admin → Moderation), which also lists suspicious accounts.
 - **Marketing AI**: ranks schools for each vendor, sends an offer to them (once per 24 h), and writes outreach copy.
-
-## School ERP bulk import
-
-Every School ERP list can be filled from an Excel (.xlsx) or CSV file: **Students, Admissions, Fees, Attendance, HR & Staff and Transport** (Academics is built from Students + Attendance).
-Each tab has *Import from Excel / CSV* with downloadable templates. Headings are matched flexibly ("Name of Student", "Class", "Mobile No.", "Father's Name"…),
-grades like `V`, `5th`, `Std 5` become `Class 5`, Indian dates (22/12/2026) and ₹/comma amounts are understood, and every row is previewed and validated
-before saving. Re-importing a file updates existing records instead of duplicating them. Logic: `src/lib/erp-import.ts`, `src/app/dashboard/erp/import-actions.ts`.
 
 ## Academic Planner
 

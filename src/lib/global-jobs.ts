@@ -150,7 +150,8 @@ If you find no open vacancies, output exactly: NONE`;
     });
   let res = await ask(prompt);
   let attempts = 1;
-  if (!res.candidates?.[0]?.groundingMetadata?.groundingChunks?.length && deadline - Date.now() > 15_000) {
+  const searched = (r: typeof res) => Boolean(r.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) || /vertexaisearch\.cloud\.google\.com\/grounding-api-redirect/.test(r.text ?? "");
+  if (!searched(res) && deadline - Date.now() > 15_000) {
     attempts++;
     res = await ask(`You MUST run Google Search now (several searches if needed) and only report vacancies from the pages it returns. Do not answer from memory.\n\n${prompt}`);
   }
@@ -196,12 +197,16 @@ If you find no open vacancies, output exactly: NONE`;
   const dropped: Record<string, number> = {};
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
-  const candidates = drafts
+  const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
+  const prelim = drafts
     .map((d) => {
       let webs = backing(d);
+      const link = urlIn(d);
+      // Google's own search-result link in the reply = Gemini really searched; it is resolved (and checked) below.
+      if (!webs.length && link && GROUNDING.test(link)) webs = [{ uri: link, title: "", domain: "" }];
       // Not tied to a sentence of the reply, but the apply link is on a site Google Search returned: keep it, backed by that site.
       if (!webs.length) {
-        const h = host(urlIn(d) ?? "");
+        const h = host(link ?? "");
         if (h) webs = chunks.map((c) => c.web).filter((w): w is NonNullable<typeof w> => {
           const dm = (w?.domain || w?.title || "").replace(/^www\./, "").toLowerCase();
           return Boolean(w?.uri && dm && (h === dm || h.endsWith(`.${dm}`)));
@@ -221,15 +226,21 @@ If you find no open vacancies, output exactly: NONE`;
     })
     .slice(0, 10);
 
+  // Resolve every Google search-result link once (several vacancies often share one advert page).
+  const resolved = new Map<string, string>();
+  await Promise.all([...new Set(prelim.flatMap(({ webs }) => webs.slice(0, 3).map((w) => w.uri!)))].map(async (u) => resolved.set(u, await resolveRedirect(u))));
+  const candidates = prelim.filter(({ webs }) => webs.some((w) => !/vertexaisearch/.test(resolved.get(w.uri!) ?? "")) || drop("search link didn't lead to a page"));
+
   const jobs = await Promise.all(
     candidates.map(async ({ d, webs }): Promise<GlobalJob> => {
       const [title, employer, location, salary, type, posted, closing, ...rest] = d.fields;
-      const sourceUrls = await Promise.all(webs.slice(0, 3).map((w) => resolveRedirect(w.uri!)));
+      const sourceUrls = webs.slice(0, 3).map((w) => resolved.get(w.uri!) ?? w.uri!);
       const sourceUrl = sourceUrls.find((u) => !/vertexaisearch/.test(u)) ?? sourceUrls[0];
       const domains = new Set([...webs.map((w) => (w.domain || w.title || "").replace(/^www\./, "").toLowerCase()), ...sourceUrls.map(host)].filter(Boolean));
 
       // Use Gemini's apply link only if it is on a site Google Search returned for this vacancy and it isn't a dead page.
-      const proposed = (rest.join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
+      const rawLink = (rest.join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
+      const proposed = rawLink && GROUNDING.test(rawLink) ? resolved.get(rawLink) : rawLink;
       const h = proposed ? host(proposed) : "";
       const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
       // A bare home page ("https://www.teachaway.com") isn't an application link: use the advert page instead.
@@ -256,6 +267,7 @@ If you find no open vacancies, output exactly: NONE`;
   const diag = {
     query: `${role} | ${place} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL, attempts,
     drafts: drafts.length, kept: jobs.length, dropped, chunks: chunks.length, supports: supports.length, domains: allDomains.slice(0, 12),
+    candidateKeys: Object.keys(res.candidates?.[0] ?? {}),
     reply: (res.text ?? "").slice(0, 2500),
   };
   console.log("[worldwide-jobs]", JSON.stringify({ ...diag, reply: jobs.length ? undefined : diag.reply.slice(0, 800) }));

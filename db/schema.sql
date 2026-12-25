@@ -445,3 +445,15 @@ CREATE TABLE IF NOT EXISTS post_comments (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS post_comments_post_idx ON post_comments (post_id, created_at);
+
+-- Vendor AI Assistant: actions it proposes wait here until the vendor confirms or cancels them.
+CREATE TABLE IF NOT EXISTS assistant_actions (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  tool        TEXT NOT NULL,
+  args        JSONB NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'pending',   -- pending | done | failed | cancelled
+  result      TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS assistant_actions_user_idx ON assistant_actions (user_id, created_at DESC);

@@ -5,6 +5,7 @@ import { isAdminEmail } from "@/lib/admin";
 import { unreadCount } from "@/lib/notify";
 import { Flash } from "@/components/Flash";
 import { TopNav } from "./TopNav";
+import { VendorRobot } from "@/components/VendorRobot";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
@@ -26,6 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Suspense><Flash /></Suspense>
         {children}
       </main>
+      {u.role === "vendor" && <VendorRobot firstName={u.name.split(" ")[0]} />}
     </div>
   );
 }

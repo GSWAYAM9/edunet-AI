@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LogoMark } from "@/components/Logo";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Grid3x3, LogOut, Search, Settings, ShieldCheck, UserRound, X } from "lucide-react";
@@ -92,11 +93,9 @@ export function TopNav({ user, isAdmin = false, unread = 0 }: { user: U; isAdmin
     <>
       <header className="fixed inset-x-0 top-0 z-40 border-b border-ink-900/10 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-3 sm:px-6">
-          <Link href="/dashboard" className="shrink-0" aria-label="EduConnect home">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/educonnect-logo.png" alt="EduConnect" width={1079} height={156} className="hidden h-6 w-auto sm:block" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.png" alt="EduConnect" width={36} height={36} className="h-9 w-9 rounded-lg sm:hidden" />
+          <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="EduConnect home">
+            <LogoMark size={38} />
+            <span className="hidden text-lg font-extrabold tracking-[0.02em] text-ink-900 xl:block">EDUCONNECT</span>
           </Link>
           <div className="hidden min-w-0 max-w-xs flex-1 md:block lg:max-w-sm">{searchForm}</div>
           <button onClick={() => setMobileSearch((s) => !s)} className="ml-auto rounded-full p-2 text-ink-900/70 md:hidden" aria-label="Search">

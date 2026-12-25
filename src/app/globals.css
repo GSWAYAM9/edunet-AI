@@ -4,17 +4,18 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
 
-  --color-ink-950: #18222d;
-  --color-ink-900: #273747;
-  --color-ink-800: #2f4357;
-  --color-ink-700: #36506a;
-  --color-ink-600: #46637f;
-  --color-paper: #f5f8f7;
-  --color-paper-2: #e9efed;
-  --color-gold-300: #a7e3c6;
-  --color-gold-400: #4cc48f;
-  --color-gold-500: #24a771;
-  --color-gold-600: #1b8659;
+  /* EduConnect blue & white — navy from the logo lettering, sky blue from the logo mark */
+  --color-ink-950: #021d3a;
+  --color-ink-900: #06305e;
+  --color-ink-800: #0b3f78;
+  --color-ink-700: #124f93;
+  --color-ink-600: #2563ab;
+  --color-paper: #f2f7fd;
+  --color-paper-2: #e2edfa;
+  --color-gold-300: #a8dcfc;
+  --color-gold-400: #38bdf8;
+  --color-gold-500: #0b8fd8;
+  --color-gold-600: #0772b3;
 }
 
 html { scroll-behavior: smooth; }
@@ -36,7 +37,7 @@ body {
   .btn-ghost { @apply btn bg-white text-ink-900 ring-1 ring-ink-900/10 hover:ring-ink-900/25; }
   .btn-sm { @apply px-3.5 py-1.5 text-xs; }
 
-  .card { @apply rounded-2xl bg-white ring-1 ring-ink-900/[0.07] shadow-[0_1px_2px_rgba(39,55,71,0.05)]; }
+  .card { @apply rounded-2xl bg-white ring-1 ring-ink-900/[0.07] shadow-[0_1px_3px_rgba(6,48,94,0.06)]; }
   .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-900/60; }
   .input {
     @apply w-full rounded-xl border border-ink-900/15 bg-white px-3.5 py-2.5 text-sm text-ink-900 outline-none transition

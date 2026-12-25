@@ -1,7 +1,7 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { planMeta, type PlanDoc } from "./plan-doc";
 
-const NAVY = "#273747", GREEN = "#24a771", MUTED = "#6b7785", LINE = "#dfe5e3", PAPER = "#f3f6f5";
+const NAVY = "#06305e", GREEN = "#0b8fd8", MUTED = "#5d6f86", LINE = "#d8e4f2", PAPER = "#f2f7fd";
 let fontsReady = false;
 
 function registerFonts(origin: string) {
@@ -15,7 +15,7 @@ function registerFonts(origin: string) {
 const st = StyleSheet.create({
   page: { paddingTop: 34, paddingBottom: 44, paddingHorizontal: 34, fontFamily: ["Noto Sans", "Noto Sans Devanagari"] as unknown as string, fontSize: 9, color: NAVY, lineHeight: 1.35 },
   band: { backgroundColor: NAVY, color: "white", borderRadius: 6, padding: 18, marginBottom: 16 },
-  kicker: { color: "#7fdcb2", fontSize: 7.5, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase" },
+  kicker: { color: "#9fd8fb", fontSize: 7.5, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase" },
   title: { fontSize: 18, fontWeight: 700, marginTop: 5, lineHeight: 1.2 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", marginTop: 10 },
   metaCell: { width: "33.33%", marginTop: 6, paddingRight: 8 },
@@ -75,8 +75,11 @@ function PlanDocument({ doc, origin }: { doc: PlanDoc; origin: string }) {
     <Document title={doc.title} author={doc.author} subject={`${p.subject} – ${p.grade}`} creator="EduConnect Academic Planner" producer="EduConnect">
       <Page size="A4" style={st.page} wrap>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text */}
-          <Image src={`${origin}/educonnect-logo.png`} style={{ height: 18, width: 124 }} />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text */}
+            <Image src={`${origin}/educonnect-mark.png`} style={{ height: 20, width: 20, marginRight: 5 }} />
+            <Text style={{ fontSize: 12, fontWeight: 700, color: NAVY, letterSpacing: 0.4 }}>EDUCONNECT</Text>
+          </View>
           <Text style={st.small}>{doc.school}</Text>
         </View>
         <View style={st.band}>

@@ -142,11 +142,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           {/* Orbit graphic */}
           <div className="relative mx-auto h-80 w-80">
             <svg viewBox="0 0 320 320" className="spin-slow absolute inset-0">
-              <circle cx="160" cy="160" r="150" fill="none" stroke="#273747" strokeOpacity=".12" strokeDasharray="4 6" />
-              <circle cx="160" cy="160" r="105" fill="none" stroke="#273747" strokeOpacity=".1" />
+              <circle cx="160" cy="160" r="150" fill="none" stroke="#06305e" strokeOpacity=".12" strokeDasharray="4 6" />
+              <circle cx="160" cy="160" r="105" fill="none" stroke="#06305e" strokeOpacity=".1" />
               {MODULES.slice(1).map((_, i, arr) => {
                 const a = (i / arr.length) * Math.PI * 2;
-                return <circle key={i} cx={160 + 150 * Math.cos(a)} cy={160 + 150 * Math.sin(a)} r="6" fill={i % 2 ? "#24a771" : "#36506a"} />;
+                return <circle key={i} cx={160 + 150 * Math.cos(a)} cy={160 + 150 * Math.sin(a)} r="6" fill={i % 2 ? "#0b8fd8" : "#124f93"} />;
               })}
             </svg>
             <div className="absolute inset-[22%] grid place-items-center rounded-full bg-ink-900 text-center text-white shadow-2xl shadow-ink-900/30">

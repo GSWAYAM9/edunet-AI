@@ -1,13 +1,25 @@
 import Link from "next/link";
 
-/** EduConnect wordmark. `dark` = white lettering for dark backgrounds. */
-export function Logo({ dark = false, href = "/" }: { dark?: boolean; href?: string }) {
+/** The EduConnect diamond mark. On dark backgrounds it sits on a white tile so its edges stay crisp. */
+export function LogoMark({ size = 36, tile = false }: { size?: number; tile?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  const img = <img src="/educonnect-mark.png" alt="" width={size} height={size} style={{ width: size, height: size }} className="shrink-0 object-contain" />;
+  if (!tile) return img;
+  return <span className="grid shrink-0 place-items-center rounded-xl bg-white shadow-sm" style={{ width: size + 10, height: size + 10 }}>{img}</span>;
+}
+
+/** EduConnect logo: diamond mark + wordmark. `dark` = white lettering for dark backgrounds. */
+export function Logo({ dark = false, href = "/", tagline = true }: { dark?: boolean; href?: string; tagline?: boolean }) {
   return (
-    <Link href={href} className="inline-flex flex-col items-start gap-1" aria-label="EduConnect home">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={dark ? "/educonnect-logo-white.png" : "/educonnect-logo.png"} alt="EduConnect" width={1079} height={156} className="h-7 w-auto" />
-      <span className={`pl-0.5 text-[0.6rem] font-bold uppercase tracking-[0.22em] ${dark ? "text-gold-400" : "text-gold-600"}`}>
-        Principals Connect AI
+    <Link href={href} className="inline-flex items-center gap-2.5" aria-label="EduConnect home">
+      <LogoMark size={dark ? 34 : 40} tile={dark} />
+      <span className="flex flex-col leading-none">
+        <span className={`text-[1.35rem] font-extrabold tracking-[0.02em] ${dark ? "text-white" : "text-ink-900"}`}>EDUCONNECT</span>
+        {tagline && (
+          <span className={`mt-1 text-[0.58rem] font-bold uppercase tracking-[0.24em] ${dark ? "text-gold-300" : "text-gold-600"}`}>
+            Principals Connect AI
+          </span>
+        )}
       </span>
     </Link>
   );

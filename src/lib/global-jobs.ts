@@ -218,6 +218,11 @@ If you find no open vacancies, output exactly: NONE`;
     }),
   );
 
+  console.log("[worldwide-jobs]", JSON.stringify({
+    q: `${role} | ${place} | p${p.page}`, drafts: drafts.length, kept: jobs.length, chunks: chunks.length, supports: supports.length,
+    domains: chunks.slice(0, 8).map((c) => c.web?.domain || c.web?.title),
+    sample: jobs.length ? undefined : (res.text ?? "").slice(0, 1500),
+  }));
   return {
     provider: "web",
     jobs,

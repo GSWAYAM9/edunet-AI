@@ -6,7 +6,7 @@ import { Building2, CalendarClock, CalendarDays, ExternalLink, Globe, Hash, Load
 type Tender = {
   title: string; buyer: string | null; location: string | null; value: string | null; quantity: string | null;
   published: string | null; deadline: string | null; reference: string | null; description: string | null;
-  eligibility: string | null; url: string; sourceUrl: string | null; source: string;
+  eligibility: string | null; url: string; listing?: boolean; sourceUrl: string | null; source: string;
 };
 type Result = { tenders: Tender[]; searchWidget?: string | null; cached: boolean; done: number; failed: number; error?: string };
 
@@ -182,7 +182,7 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
                   {t.eligibility && <p className="mt-2 text-sm text-ink-900/65"><b className="font-semibold text-ink-900/80">How to bid:</b> {t.eligibility}</p>}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a href={t.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm w-fit">
-                      View tender &amp; bid <ExternalLink size={13} />
+                      {t.listing ? "Find this tender" : <>View tender &amp; bid</>} <ExternalLink size={13} />
                     </a>
                     {t.sourceUrl && (
                       <a href={t.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm w-fit">

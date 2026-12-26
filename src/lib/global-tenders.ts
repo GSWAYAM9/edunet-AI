@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { query, queryOne } from "./db";
-import { groundedSearcher, isListingPage, linkWorks, pageShows, resolveRedirect } from "./global-jobs";
+import { groundedSearcher, isListingPage, linkWorks, pageShows, parseAdvertDate, resolveRedirect } from "./global-jobs";
 
 /**
  * Live school purchase requirements from outside the platform — tenders, RFPs, RFQs and bids from schools,
@@ -22,6 +22,7 @@ export type GlobalTender = {
   description: string | null; // what is being bought: scope and specifications
   eligibility: string | null; // who can bid and how
   url: string; // tender notice / bid page
+  listing?: boolean; // no single-notice link was found: url is a search for the notice
   sourceUrl: string | null;
   source: string;
 };
@@ -146,7 +147,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), TENDER_MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 5, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 6, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -229,10 +230,7 @@ Only if your searches found nothing at all, output exactly: NONE`;
   };
   const urlIn = (d: Draft) => (d.fields.slice(8).join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
   const today = new Date().toISOString().slice(0, 10);
-  const isoDate = (v: string | undefined) => {
-    const t = v ? Date.parse(v.replace(/(\d)(st|nd|rd|th)\b/g, "$1")) : NaN;
-    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
-  };
+  const isoDate = (v: string | undefined) => parseAdvertDate(v, p.country);
   const dropped: Record<string, number> = {};
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
@@ -306,6 +304,19 @@ Only if your searches found nothing at all, output exactly: NONE`;
       };
     }),
   );
+
+  // A link shared by two different notices (or a search/list page) can't be the right page for both: send people to a search for the notice instead.
+  const uses = new Map<string, number>();
+  for (const t of tenders) uses.set(t.url, (uses.get(t.url) ?? 0) + 1);
+  for (const t of tenders) {
+    if ((uses.get(t.url) ?? 0) > 1 || isListingPage(t.url) || /vertexaisearch/.test(t.url)) {
+      const q = [t.title, t.buyer, t.reference, "tender"].filter(Boolean).join(" ");
+      t.url = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+      t.listing = true;
+      t.source = t.sourceUrl ? host(t.sourceUrl) || t.source : t.source;
+      if (t.sourceUrl && (uses.get(t.sourceUrl) ?? 0) > 1) t.sourceUrl = null;
+    }
+  }
 
   const diag = {
     query: `${what} | ${where} | lane ${p.lane}`, model: searcher.model(), attempts,

@@ -193,15 +193,32 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   return result;
 }
 
+/** Parses advert dates, reading 02-01-2027 as 2 January outside the US. Returns YYYY-MM-DD or null. */
+export function parseAdvertDate(v: string | undefined | null, country = ""): string | null {
+  if (!v) return null;
+  const m = v.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (m) {
+    const [a, b, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const monthFirst = country === "United States" ? a <= 12 : a <= 12 && b > 12;
+    const [d, mo] = monthFirst ? [b, a] : [a, b];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  const t = Date.parse(v.replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/,\s*\d{1,2}(:\d{2})?\s*(am|pm)\b/i, ""));
+  if (Number.isNaN(t)) return null;
+  const d = new Date(t); // parsed in the server's local time zone, so read it back the same way
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** Job-site search / listing pages (many jobs on one page) rather than one advert. */
 export function isListingPage(url: string): boolean {
   try {
     const u = new URL(url);
     // Only job boards have search pages; a school's own careers page listing its openings is fine.
-    if (!/(^|\.)(indeed|linkedin|naukri|naukrigulf|glassdoor|foundit|monster|shine|timesjobs|jooble|seek|simplyhired|ziprecruiter|bayt|gulftalent|jobstreet|careerjet|talent|adzuna|bebee|apna|workindia|reed|totaljobs|jobrapido|jobsdb|careers24|pnet|jobberman)\./i.test(u.hostname)) return false;
+    if (!/(^|\.)(indeed|linkedin|naukri|naukrigulf|glassdoor|foundit|monster|shine|timesjobs|jooble|seek|simplyhired|ziprecruiter|bayt|gulftalent|jobstreet|careerjet|talent|adzuna|bebee|apna|workindia|reed|totaljobs|jobrapido|jobsdb|careers24|pnet|jobberman|tendertiger|bidassist|tendersinfo|tender247|tenderdetail|globaltenders|tendersontime|bidnetdirect|demandstar|rfpmart|tendersniper|tenderimpulse)\./i.test(u.hostname)) return false;
     const path = u.pathname.toLowerCase();
-    if (/(^|\/)(q-|m\/jobs|jobs\/search|search|find-jobs|job-search)/.test(path) || /-jobs-in-|jobs-in-[a-z]|\/[a-z-]+-jobs(\.html)?\/?$/.test(path)) return true;
-    return ["q", "keywords", "search", "query"].some((k) => u.searchParams.has(k));
+    if (/(^|\/)(q-|m\/jobs|jobs\/search|search|find-jobs|job-search|tenderailist|tender-search|tenders-search)/.test(path) || /-jobs-in-|jobs-in-[a-z]|\/[a-z-]+-jobs(\.html)?\/?$/.test(path)) return true;
+    return ["q", "keywords", "search", "query", "searchtext", "keyword"].some((k) => u.searchParams.has(k));
   } catch {
     return false;
   }
@@ -320,10 +337,7 @@ If you find no open vacancies, output exactly: NONE`;
   const allDomains = chunks.map((c) => (c.web?.domain || c.web?.title || "").replace(/^www\./, "").toLowerCase()).filter(Boolean);
   const urlIn = (d: Draft) => (d.fields.slice(7).join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
   const today = new Date().toISOString().slice(0, 10);
-  const isoDate = (v: string | undefined) => {
-    const t = v ? Date.parse(v) : NaN;
-    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
-  };
+  const isoDate = (v: string | undefined) => parseAdvertDate(v, p.country);
   const dropped: Record<string, number> = {};
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();

@@ -75,6 +75,24 @@ const dash = (v: string | undefined) => (v && !/^(-|–|n\/?a|not (stated|specif
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
 
+/** For a direct link Google didn't vouch for: open it and check the notice is really there (its reference number or title). */
+async function pageShows(url: string, reference: string | undefined, title: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, {
+      redirect: "follow", signal: AbortSignal.timeout(8_000), cache: "no-store",
+      headers: { "user-agent": "Mozilla/5.0 (compatible; EduConnectTenderCheck/1.0)", accept: "text/html" },
+    });
+    if (!r.ok) return false;
+    const text = (await r.text()).slice(0, 600_000).toLowerCase().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const ref = (reference ?? "").trim().toLowerCase();
+    if (ref.length >= 4 && ref !== "-" && text.includes(ref)) return true;
+    const words = [...new Set(title.toLowerCase().match(/[a-z]{5,}/g) ?? [])];
+    return words.length >= 2 && words.filter((w) => text.includes(w)).length >= Math.min(4, Math.ceil(words.length * 0.6));
+  } catch {
+    return false;
+  }
+}
+
 export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch> {
   const params = {
     category: p.category,
@@ -82,7 +100,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     page: Math.min(Math.max(p.page ?? 1, 1), TENDER_MAX_PAGES),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 3, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 4, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -142,7 +160,7 @@ Rules:
 - Only report notices from web pages your searches actually returned. Never invent a notice, value, quantity, date or link; if a detail isn't on the page, write -.
 - Skip notices whose deadline has already passed.
 - The link must be the address of that one notice as shown in your search results (not a search-results or listing page).
-List up to ${max} notices. For each notice output exactly these three lines and nothing else:
+List up to ${max} notices (find at least 3 if they exist; keep searching other portals before stopping). For each notice output exactly these three lines and nothing else:
 TENDER: <title of what is being bought> | <buyer's actual name, e.g. Springfield Public Schools or Delhi Directorate of Education> | <city, country> | <estimated value or budget with currency, or -> | <quantity, or -> | <published date, or -> | <bid deadline, or -> | <tender / reference number, or -> | <link>
 DESC: <2-3 sentences: exactly what is required — items, specifications, scope of work, delivery or contract period>
 ELIG: <who can bid and how: eligibility, EMD / bid security, documents, submission method, or ->
@@ -201,7 +219,7 @@ Only if your searches found nothing at all, output exactly: NONE`;
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
 
-  const prelim = drafts
+  const drafted = drafts
     .map((d) => {
       let webs = backing(d);
       const link = urlIn(d);
@@ -214,7 +232,14 @@ Only if your searches found nothing at all, output exactly: NONE`;
         });
       }
       return { d, webs };
-    })
+    });
+  // Direct links with no search backing: keep only if the page really shows that notice.
+  const checked = await Promise.all(drafted.map(async ({ d, webs }) => {
+    const link = urlIn(d);
+    if (webs.length || !link || GROUNDING.test(link) || !d.fields[0]) return { d, webs };
+    return (await pageShows(link, d.fields[7], d.fields[0])) ? { d, webs: [{ uri: link, title: host(link), domain: host(link) }] } : { d, webs };
+  }));
+  const prelim = checked
     .filter(({ d, webs }) => {
       if (!d.fields[0]) return drop("no title");
       if (!webs.length) return drop("not backed by a search result");

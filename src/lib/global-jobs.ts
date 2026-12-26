@@ -110,9 +110,46 @@ function laneFor(country: string, lane: number): Lane {
   return lanes[(lane - 1) % lanes.length];
 }
 
-/** The search model: a stronger model finds more adverts; falls back to the default model if it isn't available. */
+/** The search model: a stronger model finds more results; falls back to the default model if it isn't available. */
 const SEARCH_MODEL = process.env.GEMINI_SEARCH_MODEL || "gemini-3.5-flash";
 let searchModelOk = true;
+
+/**
+ * Gemini + Google Search with a time budget (shared by worldwide jobs and tenders).
+ * Uses the stronger model for up to 55s, then hands over to the fast model rather than failing;
+ * if the stronger model isn't available on this account, it switches to the fast model for good.
+ */
+export function groundedSearcher(deadline: number, tag: string) {
+  let model = searchModelOk ? SEARCH_MODEL : GEMINI_MODEL;
+  const call = (text: string, m: string, ms: number) =>
+    gemini().models.generateContent({
+      model: m,
+      contents: text,
+      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(ms, deadline - Date.now()))) },
+    });
+  const isTimeout = (e: unknown) => ["TimeoutError", "AbortError"].includes((e as Error).name) || /aborted|timeout/i.test((e as Error).message ?? "");
+  const ask = async (text: string) => {
+    if (model === GEMINI_MODEL) return call(text, model, 95_000);
+    try {
+      return await call(text, model, 55_000);
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      if (st === 404 || st === 400 || /not found|not supported|unknown model/i.test((e as Error).message ?? "")) {
+        console.warn(`[${tag}] search model unavailable, falling back:`, model, (e as Error).message?.slice(0, 200));
+        searchModelOk = false;
+        model = GEMINI_MODEL;
+        return call(text, model, 95_000);
+      }
+      if (isTimeout(e) && deadline - Date.now() > 15_000) {
+        console.warn(`[${tag}] search model timed out, using the fast model for this lane`);
+        model = GEMINI_MODEL;
+        return call(text, model, 95_000);
+      }
+      throw e;
+    }
+  };
+  return { ask, model: () => model };
+}
 
 const TTL_HOURS = 6;
 
@@ -239,35 +276,8 @@ If you find no open vacancies, output exactly: NONE`;
 
   // Gemini decides for itself whether to search. A reply with no search sources is from memory, so ask again (firmly) once.
   const deadline = Date.now() + 110_000;
-  let model = searchModelOk ? SEARCH_MODEL : GEMINI_MODEL;
-  const call = (text: string, m: string, ms: number) =>
-    gemini().models.generateContent({
-      model: m,
-      contents: text,
-      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(ms, deadline - Date.now()))) },
-    });
-  const isTimeout = (e: unknown) => ["TimeoutError", "AbortError"].includes((e as Error).name) || /aborted|timeout/i.test((e as Error).message ?? "");
-  const ask = async (text: string) => {
-    if (model === GEMINI_MODEL) return call(text, model, 95_000);
-    try {
-      // The stronger model searches deeper but can run long: give it 55s, then hand over to the fast model.
-      return await call(text, model, 55_000);
-    } catch (e) {
-      const st = (e as { status?: number }).status;
-      if (st === 404 || st === 400 || /not found|not supported|unknown model/i.test((e as Error).message ?? "")) {
-        console.warn("[worldwide-jobs] search model unavailable, falling back:", model, (e as Error).message?.slice(0, 200));
-        searchModelOk = false;
-        model = GEMINI_MODEL;
-        return call(text, model, 95_000);
-      }
-      if (isTimeout(e) && deadline - Date.now() > 15_000) {
-        console.warn("[worldwide-jobs] search model timed out, using the fast model for this lane");
-        model = GEMINI_MODEL;
-        return call(text, model, 95_000);
-      }
-      throw e;
-    }
-  };
+  const searcher = groundedSearcher(deadline, "worldwide-jobs");
+  const ask = searcher.ask;
   let res = await ask(prompt);
   let attempts = 1;
   const searched = (r: typeof res) => Boolean(r.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) || /vertexaisearch\.cloud\.google\.com\/grounding-api-redirect/.test(r.text ?? "");
@@ -395,7 +405,7 @@ If you find no open vacancies, output exactly: NONE`;
   );
 
   const diag = {
-    query: `${role} | ${place} | lane ${p.lane}`, model, attempts,
+    query: `${role} | ${place} | lane ${p.lane}`, model: searcher.model(), attempts,
     drafts: drafts.length, kept: jobs.length, dropped, chunks: chunks.length, supports: supports.length, domains: allDomains.slice(0, 12),
     candidateKeys: Object.keys(res.candidates?.[0] ?? {}),
     reply: (res.text ?? "").slice(0, 2500),

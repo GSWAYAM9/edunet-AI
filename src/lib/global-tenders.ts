@@ -1,8 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { query, queryOne } from "./db";
-import { gemini, GEMINI_MODEL } from "./gemini";
-import { linkWorks, pageShows, resolveRedirect } from "./global-jobs";
+import { groundedSearcher, isListingPage, linkWorks, pageShows, resolveRedirect } from "./global-jobs";
 
 /**
  * Live school purchase requirements from outside the platform — tenders, RFPs, RFQs and bids from schools,
@@ -33,10 +32,13 @@ export type TenderSearch = {
   note?: string;
   diag?: Record<string, unknown>;
 };
-export type TenderParams = { category: string; country: string; keywords?: string; page?: number };
+export type TenderParams = { category: string; country: string; state?: string; city?: string; keywords?: string; lane?: number };
 
 export const WORLDWIDE = "Worldwide";
+/** Each search fans out into 5 parallel lanes; "More results" runs the next 5 (15 kinds of source in all). */
+export const TENDER_LANES_PER_PAGE = 5;
 export const TENDER_MAX_PAGES = 3;
+export const TENDER_MAX_LANE = TENDER_LANES_PER_PAGE * TENDER_MAX_PAGES;
 
 /** What each vendor category means in procurement language, so the search finds the right notices. */
 const CATEGORY_TERMS: Record<string, string> = {
@@ -55,12 +57,72 @@ const CATEGORY_TERMS: Record<string, string> = {
   Other: "goods and services for schools",
 };
 
-/** Each "page" searches a different kind of source, so "More results" brings genuinely new notices. */
-const PAGE_FOCUS = [
-  "Search government e-procurement and tender portals (for example GeM and eProcure in India, Contracts Finder and Find a Tender in the UK, TED in the EU, SAM.gov and state/district bid portals in the US, AusTender, Tenders NZ, MERX/CanadaBuys, UAE and Saudi Etimad portals, and other national portals).",
-  "Search school districts', school boards', universities' and education ministries' own procurement, purchasing, RFP and bid pages.",
-  "Search tender aggregator and bid notice sites (for example TendersInfo, GlobalTenders, BidNet, DemandStar, Tender Tiger, Tenders On Time) and donor-funded education procurement (World Bank, UNICEF, ADB).",
+/** Each country's procurement portals. */
+const COUNTRY_PORTALS: Record<string, { national: string; local: string; aggregators: string }> = {
+  India: { national: "GeM (gem.gov.in, bidplus), CPPP eprocure.gov.in", local: "state e-procurement portals (e.g. Maharashtra mahatenders, Karnataka KPPP, Tamil Nadu tntenders, UP etender.up.nic.in, Delhi govtprocurement), Samagra Shiksha, KVS, NVS, state education departments, municipal corporations' school departments", aggregators: "TendersInfo, Tender Tiger, Tender247, BidAssist, TenderDetail, Tenders On Time" },
+  "United States": { national: "SAM.gov, state procurement portals", local: "school districts' purchasing / bids pages, county offices of education, state education departments", aggregators: "BidNet Direct, DemandStar, Bonfire, OpenGov Procurement, Periscope / BidSync, Public Purchase, RFP Mart, GovSpend" },
+  "United Kingdom": { national: "Find a Tender, Contracts Finder", local: "Public Contracts Scotland, Sell2Wales, eTendersNI, local authorities, academy trusts, universities' procurement pages", aggregators: "Tussell, Stotles, BiP Delta eSourcing, In-Tend, ProContract, Tenders Direct" },
+  Ireland: { national: "eTenders (etenders.gov.ie), TED", local: "Education and Training Boards, Education Procurement Service, universities", aggregators: "Tenders Direct, TendersInfo" },
+  Canada: { national: "CanadaBuys", local: "MERX, Bids&Tenders, provincial portals (BC Bid, Alberta Purchasing Connection, Ontario Tenders Portal), school boards' purchasing pages", aggregators: "Biddingo, Bids&Tenders" },
+  Australia: { national: "AusTender", local: "NSW eTendering / buy.nsw, Victoria Buying for Victoria, QTenders, Tenders WA, SA Tenders, education departments, Catholic education offices", aggregators: "TenderSearch, Australian Tenders, TenderLink" },
+  "New Zealand": { national: "GETS (gets.govt.nz)", local: "Ministry of Education, schools and universities", aggregators: "TenderLink" },
+  "United Arab Emirates": { national: "Dubai eSupply, Abu Dhabi Government Procurement Gateway (ADGPG)", local: "ADEK, KHDA, Ministry of Education, universities, school groups", aggregators: "TendersInfo, Tenders On Time, GlobalTenders" },
+  "Saudi Arabia": { national: "Etimad (tenders.etimad.sa)", local: "Ministry of Education, universities, Tatweer", aggregators: "TendersInfo, Tenders On Time, GlobalTenders" },
+  Qatar: { national: "Monaqasat", local: "Ministry of Education and Higher Education, Qatar Foundation, universities", aggregators: "TendersInfo, Tenders On Time" },
+  Oman: { national: "Tender Board / eTendering Oman", local: "Ministry of Education, universities", aggregators: "TendersInfo" },
+  Kuwait: { national: "Central Agency for Public Tenders (CAPT)", local: "Ministry of Education, Kuwait University", aggregators: "TendersInfo" },
+  Singapore: { national: "GeBIZ", local: "MOE, universities and polytechnics", aggregators: "TendersInfo" },
+  Malaysia: { national: "ePerolehan (eP)", local: "Ministry of Education (KPM), universities", aggregators: "TendersInfo, Tenders On Time" },
+  "South Africa": { national: "eTenders (etenders.gov.za)", local: "provincial education departments, universities, SITA", aggregators: "Tender Bulletins, OnlineTenders, EasyTenders" },
+  Kenya: { national: "PPIP (tenders.go.ke)", local: "Ministry of Education, TSC, KICD, universities, county governments", aggregators: "Tenders.go.ke, TendersInfo, KenyaTenders" },
+  Nigeria: { national: "Nigeria Open Contracting Portal (NOCOPO), Bureau of Public Procurement", local: "UBEC, SUBEBs, federal and state ministries of education, universities, TETFund", aggregators: "Nigerian Tenders, TendersInfo" },
+  Germany: { national: "service.bund.de, TED", local: "state and municipal procurement platforms (Vergabemarktplätze), school authorities (Schulträger), universities", aggregators: "DTVP, Vergabe24, TendersInfo" },
+  France: { national: "BOAMP, PLACE, TED", local: "regions, départements, communes, académies, universities (marchés publics)", aggregators: "Marchés Online, France Marchés" },
+};
+const GENERIC_PORTALS = { national: "the national e-procurement / tender portal", local: "regional and municipal procurement portals, education ministries and departments, school districts, universities", aggregators: "TendersInfo, Tenders On Time, GlobalTenders, Tender Impulse" };
+
+type TenderLane = { where: string; focus: string; words: "main" | "alt" };
+const REGION_LANES: TenderLane[] = [
+  { where: "in India", focus: `Look on ${COUNTRY_PORTALS.India.national}, ${COUNTRY_PORTALS.India.local}.`, words: "main" },
+  { where: "in the Middle East and Africa (UAE, Saudi Arabia, Qatar, Oman, Kuwait, Kenya, Nigeria, South Africa, Egypt)", focus: "Look on Etimad, Dubai eSupply, ADGPG, Monaqasat, Kenya PPIP, South Africa eTenders, Nigeria NOCOPO / UBEC, ministries of education and universities.", words: "main" },
+  { where: "in the United Kingdom, Ireland and Europe", focus: "Look on Find a Tender, Contracts Finder, eTenders Ireland, TED (EU), BOAMP, service.bund.de, and universities' and academy trusts' procurement pages.", words: "main" },
+  { where: "in the United States and Canada", focus: "Look on school districts' purchasing / bids pages, BidNet, DemandStar, Bonfire, OpenGov, state procurement portals, CanadaBuys, MERX and Bids&Tenders.", words: "main" },
+  { where: "in Australia, New Zealand and Asia (Singapore, Malaysia, Philippines, Indonesia, Vietnam, Bangladesh, Sri Lanka, Nepal)", focus: "Look on AusTender, state tender sites, GETS, GeBIZ, ePerolehan, PhilGEPS and national education ministries.", words: "main" },
+  { where: "in India", focus: `Look on tender aggregators (${COUNTRY_PORTALS.India.aggregators}) and universities' / colleges' tender pages.`, words: "alt" },
+  { where: "in the Middle East and Africa", focus: "Look on tender aggregators (TendersInfo, Tenders On Time, GlobalTenders) and school groups' and universities' procurement pages.", words: "alt" },
+  { where: "in the United Kingdom, Ireland and Europe", focus: "Look on aggregators and frameworks (Tussell, Stotles, In-Tend, ProContract, Tenders Direct) and further-education colleges.", words: "alt" },
+  { where: "in the United States and Canada", focus: "Look on RFP aggregators (RFP Mart, Periscope, Public Purchase, GovSpend, Biddingo) and universities' and community colleges' bid pages.", words: "alt" },
+  { where: "anywhere in the world", focus: "Look on donor-funded education procurement: World Bank, UNICEF, UNDP, Asian Development Bank, African Development Bank, USAID and EU-funded education projects (UNGM, dgMarket, devex).", words: "main" },
+  { where: "anywhere in the world", focus: "Look for notices published in the last 14 days on any government or education procurement site.", words: "alt" },
+  { where: "anywhere in the world", focus: "Look on universities' and colleges' procurement / tenders pages worldwide.", words: "main" },
+  { where: "anywhere in the world", focus: "Look on private and international school groups' RFQs / supplier calls (GEMS, Nord Anglia, Cognita, Inspired, Taaleem, Aldar, Orbis, Podar, DPS) and edtech framework agreements.", words: "alt" },
+  { where: "in Latin America (Brazil, Mexico, Colombia, Chile, Peru, Argentina)", focus: "Look on national procurement portals (Compras.gov.br, CompraNet, SECOP, ChileCompra) and education ministries.", words: "main" },
+  { where: "anywhere in the world", focus: "Look on global tender aggregators (TendersInfo, GlobalTenders, Tenders On Time, Tender Impulse, BidDetail) for school and university notices.", words: "main" },
 ];
+function tenderLane(country: string, state: string, lane: number): TenderLane {
+  if (country === WORLDWIDE) return REGION_LANES[(lane - 1) % REGION_LANES.length];
+  const c = COUNTRY_PORTALS[country] ?? GENERIC_PORTALS;
+  const where = `in ${state ? `${state}, ` : ""}${country}`;
+  const lanes: TenderLane[] = [
+    { where, focus: `Look on the national portals: ${c.national}.`, words: "main" },
+    { where, focus: `Look on regional, state and local portals and education bodies: ${c.local}.`, words: "main" },
+    { where, focus: "Look on schools', school districts' / boards' and universities' own tender, purchasing, RFP and bid pages.", words: "main" },
+    { where, focus: `Look on tender aggregators: ${c.aggregators}.`, words: "main" },
+    { where, focus: "Look for notices published in the last 30 days on any government or education procurement site.", words: "alt" },
+    { where, focus: `Look on the national portals again with other wording: ${c.national}.`, words: "alt" },
+    { where, focus: `Look on regional and local portals with other wording: ${c.local}.`, words: "alt" },
+    { where, focus: "Look on universities', colleges' and research institutes' procurement pages.", words: "alt" },
+    { where, focus: "Look on donor-funded education projects (World Bank, UNICEF, ADB, AfDB, EU) and NGO / foundation RFPs for schools.", words: "main" },
+    { where, focus: `Look on tender aggregators with other wording: ${c.aggregators}.`, words: "alt" },
+    { where, focus: "Look on private school groups', trusts' and international schools' supplier calls, RFQs and EOIs.", words: "main" },
+    { where, focus: "Look for annual maintenance contracts (AMC), rate contracts and framework agreements for schools and education departments.", words: "alt" },
+    { where, focus: "Look for notices published in the last 7 days.", words: "main" },
+    { where, focus: "Look on municipal / city corporations' and district administrations' education department tenders.", words: "alt" },
+    { where, focus: "Look on any other site that lists open education tenders here, including newspapers' tender notices.", words: "main" },
+  ];
+  return lanes[(lane - 1) % lanes.length];
+}
+const ALT_WORDS = "supply of, procurement of, purchase of, rate contract for, AMC for, request for proposal, request for quotation, expression of interest, invitation to bid, framework agreement";
 
 const TTL_HOURS = 6;
 let cacheReady: Promise<unknown> | null = null;
@@ -79,10 +141,12 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
   const params = {
     category: p.category,
     country: p.country.trim(),
+    state: p.country === WORLDWIDE ? "" : (p.state ?? "").trim().slice(0, 60),
+    city: p.country === WORLDWIDE ? "" : (p.city ?? "").trim().slice(0, 60),
     keywords: (p.keywords ?? "").trim().slice(0, 80),
-    page: Math.min(Math.max(p.page ?? 1, 1), TENDER_MAX_PAGES),
+    lane: Math.min(Math.max(p.lane ?? 1, 1), TENDER_MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 4, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 5, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -103,62 +167,34 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
 
 type Draft = { fields: string[]; desc: string; elig: string; lines: string[] };
 
-/** "Worldwide" searches these regions side by side, so results aren't all from one country. */
-const REGIONS: { where: string; hint: string }[] = [
-  { where: "in India", hint: "Look on GeM (gem.gov.in), eprocure.gov.in / CPPP, state e-procurement portals, Samagra Shiksha, Kendriya Vidyalaya and Navodaya Vidyalaya tenders, university tenders, and TendersInfo / Tender Tiger." },
-  { where: "in the Middle East and Africa (UAE, Saudi Arabia, Qatar, Oman, Kenya, Nigeria, South Africa, Egypt)", hint: "Look on Etimad, Dubai eSupply, Abu Dhabi and Qatar tender portals, Kenya PPIP, South Africa eTenders, Nigerian ministry tenders, World Bank / UNICEF / AfDB education procurement, and tender aggregators." },
-  { where: "in the United Kingdom, Ireland and Europe", hint: "Look on Contracts Finder, Find a Tender, Public Contracts Scotland, Sell2Wales, eTenders Ireland, TED (EU), and universities' and academy trusts' procurement pages." },
-  { where: "in the United States, Canada, Australia and New Zealand", hint: "Look on school districts' bids/RFP pages, BidNet, DemandStar, Bonfire, state procurement portals, CanadaBuys/MERX, AusTender, state education departments, and GETS (NZ)." },
-];
-
 async function fromWeb(p: Required<TenderParams>): Promise<TenderSearch> {
-  if (p.country !== WORLDWIDE) return fromRegion(p, `in ${p.country}`, 10);
-  const parts = await Promise.allSettled(REGIONS.map((r) => fromRegion(p, r.where, 5, r.hint)));
-  const ok = parts.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-  if (!ok.length) throw (parts[0] as PromiseRejectedResult).reason;
-  const seen = new Set<string>();
-  const tenders = ok.flatMap((r) => r.tenders).filter((t) => {
-    const k = `${t.title}|${t.buyer ?? ""}`.toLowerCase();
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-  return {
-    tenders,
-    searchWidget: ok.find((r) => r.searchWidget)?.searchWidget ?? null,
-    note: tenders.length ? undefined : ok[0].note,
-    diag: { regions: ok.map((r) => r.diag), failed: parts.filter((r) => r.status === "rejected").length },
-  };
-}
-
-async function fromRegion(p: Required<TenderParams>, where: string, max: number, hint?: string): Promise<TenderSearch> {
   const worldwide = p.country === WORLDWIDE;
+  const L = tenderLane(p.country, p.state, p.lane);
+  const where = p.city ? `in or near ${p.city}, ${L.where.replace(/^in /, "")}` : L.where;
+  const max = 12;
+  const hint = L.focus;
   const what = [p.keywords, CATEGORY_TERMS[p.category] ?? p.category].filter(Boolean).join(" — ");
-  const prompt = `Search Google for open tenders, RFPs, RFQs or bids from schools, school districts, universities, colleges or education departments ${where} for: ${what}.
-Run several searches, for example "${p.keywords || p.category} tender school", "${p.keywords || p.category} RFP school district", "${p.keywords || p.category} bid university", "supply of ${p.keywords || p.category} for schools tender".
+  const prompt = `Search Google for as many open tenders, RFPs, RFQs, EOIs or bids as you can from schools, school districts, universities, colleges or education departments ${where} for: ${what}.
+Run several different searches${L.words === "alt" ? ` using procurement wording (${ALT_WORDS})` : ""}, for example "${p.keywords || p.category} tender school", "${p.keywords || p.category} RFP school district", "${p.keywords || p.category} bid university", "supply of ${p.keywords || p.category} for schools tender", and keep going until you have at least 8 notices or have truly run out.
 Today's date: ${new Date().toISOString().slice(0, 10)}. Prefer notices published in the last 60 days whose bid deadline is after today.
-${hint ?? PAGE_FOCUS[p.page - 1]}${hint && p.page > 1 ? `\n${PAGE_FOCUS[p.page - 1]}` : ""}
+${hint}
 Rules:
 - Only report notices from web pages your searches actually returned. Never invent a notice, value, quantity, date or link; if a detail isn't on the page, write -.
 - Skip notices whose deadline has already passed.
 - The link must be the address of that one notice as shown in your search results (not a search-results or listing page).
-List up to ${max} notices (find at least 3 if they exist; keep searching other portals before stopping). For each notice output exactly these three lines and nothing else:
+List up to ${max} notices. For each notice output exactly these three lines and nothing else:
 TENDER: <title of what is being bought> | <buyer's actual name, e.g. Springfield Public Schools or Delhi Directorate of Education> | <city, country> | <estimated value or budget with currency, or -> | <quantity, or -> | <published date, or -> | <bid deadline, or -> | <tender / reference number, or -> | <link>
 DESC: <2-3 sentences: exactly what is required — items, specifications, scope of work, delivery or contract period>
 ELIG: <who can bid and how: eligibility, EMD / bid security, documents, submission method, or ->
 Only if your searches found nothing at all, output exactly: NONE`;
 
-  const deadline = Date.now() + 50_000;
-  const ask = (text: string) =>
-    gemini().models.generateContent({
-      model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
-      contents: text,
-      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(28_000, deadline - Date.now()))) },
-    });
+  const deadline = Date.now() + 110_000;
+  const searcher = groundedSearcher(deadline, "worldwide-tenders");
+  const ask = searcher.ask;
   let res = await ask(prompt);
   let attempts = 1;
   const searched = (r: typeof res) => Boolean(r.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) || /vertexaisearch\.cloud\.google\.com\/grounding-api-redirect/.test(r.text ?? "");
-  if (!searched(res) && deadline - Date.now() > 15_000) {
+  if (!searched(res) && deadline - Date.now() > 12_000) {
     attempts++;
     res = await ask(`You MUST run Google Search now (several searches if needed) and only report notices from the pages it returns. Do not answer from memory.\n\n${prompt}`);
   }
@@ -251,7 +287,8 @@ Only if your searches found nothing at all, output exactly: NONE`;
       const h = proposed ? host(proposed) : "";
       const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
       const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
-      const url = proposed && !/vertexaisearch/.test(proposed) && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      let url = proposed && !/vertexaisearch/.test(proposed) && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      if (isListingPage(url) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) url = sourceUrl;
       return {
         title,
         buyer: /^(school|university|college|ministry|district|school district|department)$/i.test(buyer ?? "") ? null : dash(buyer?.replace(/_\d+$/, "")),
@@ -271,7 +308,7 @@ Only if your searches found nothing at all, output exactly: NONE`;
   );
 
   const diag = {
-    query: `${what} | ${where} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL, attempts,
+    query: `${what} | ${where} | lane ${p.lane}`, model: searcher.model(), attempts,
     drafts: drafts.length, kept: tenders.length, dropped, chunks: chunks.length, supports: supports.length,
     reply: (res.text ?? "").slice(0, 2500),
   };

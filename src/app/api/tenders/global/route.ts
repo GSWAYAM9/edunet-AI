@@ -3,22 +3,25 @@ import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { query, queryOne } from "@/lib/db";
 import { GLOBAL_COUNTRIES } from "@/lib/global-jobs";
-import { searchGlobalTenders, TENDER_MAX_PAGES, WORLDWIDE } from "@/lib/global-tenders";
+import { searchGlobalTenders, TENDER_MAX_LANE, WORLDWIDE } from "@/lib/global-tenders";
 import { VENDOR_CATEGORIES } from "@/lib/modules";
 import { isAdminEmail } from "@/lib/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const Params = z.object({
   category: z.string().refine((c) => VENDOR_CATEGORIES.includes(c), "Unsupported category"),
   country: z.string().refine((c) => c === WORLDWIDE || GLOBAL_COUNTRIES.includes(c), "Unsupported country"),
+  state: z.string().max(60).optional(),
+  city: z.string().max(60).optional(),
   keywords: z.string().max(80).optional(),
-  page: z.coerce.number().int().min(1).max(TENDER_MAX_PAGES).optional(),
+  lane: z.coerce.number().int().min(1).max(TENDER_MAX_LANE).optional(),
 });
 
-const PER_HOUR = 40;
+// One search runs 5 lanes, so this allows about 40 fresh searches an hour; saved results are free.
+const PER_HOUR = 200;
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -52,7 +55,7 @@ export async function GET(req: Request) {
     const m = (err as Error).message ?? "";
     const timedOut = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError" || /aborted|timeout/i.test(m);
     const msg = timedOut
-      ? "The search took too long. Please try again, or pick a country to narrow it."
+      ? "This source took too long. The other sources' results are still shown."
       : status === 429 && /quota|billing|RESOURCE_EXHAUSTED/i.test(m)
         ? "Worldwide search has reached its Gemini usage limit for now. Please try again later."
         : status === 429

@@ -11,6 +11,11 @@ import { Suspense } from "react";
 import { Feed } from "@/components/feed/Feed";
 import type { Post } from "@/components/feed/PostCard";
 import { feedPage } from "@/lib/posts";
+import { latestNews, refreshIfDue } from "@/lib/edu-news";
+import type { News } from "@/components/feed/NewsCard";
+import { after } from "next/server";
+
+export const maxDuration = 60;
 
 export const metadata = { title: "Home – Principals Connect AI" };
 
@@ -30,7 +35,8 @@ const Muted = ({ children }: { children: React.ReactNode }) => <p className="tex
 export default async function Home() {
   const u = await requireUser();
   const kind = u.role === "teacher" ? "teacher" : u.role === "vendor" ? "vendor" : "principal";
-  const feed = await feedPage(u.id, { tab: "foryou" });
+  const [feed, news] = await Promise.all([feedPage(u.id, { tab: "foryou" }), latestNews(16).catch(() => [])]);
+  await refreshIfDue((task) => after(task));
   const me = { id: u.id, name: u.name, image: u.image ?? null };
 
   return (
@@ -40,7 +46,7 @@ export default async function Home() {
         {kind !== "vendor" && <div className="hidden lg:block"><JobsMatchCard u={u} /></div>}
       </aside>
       <main className="min-w-0 lg:row-span-2 xl:row-span-1">
-        <Suspense><Feed me={me} initial={feed.posts as Post[]} initialNext={feed.next} /></Suspense>
+        <Suspense><Feed me={me} initial={feed.posts as Post[]} initialNext={feed.next} initialNews={JSON.parse(JSON.stringify(news.slice(0, 15))) as News[]} initialNewsNext={news.length > 15 ? 15 : null} /></Suspense>
       </main>
       <aside className="hidden space-y-4 lg:block xl:sticky xl:top-24">
         {kind === "vendor" ? <VendorHome u={u} /> : <MemberHome u={u} kind={kind} />}

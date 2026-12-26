@@ -457,3 +457,17 @@ CREATE TABLE IF NOT EXISTS assistant_actions (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS assistant_actions_user_idx ON assistant_actions (user_id, created_at DESC);
+
+-- Education news for the feed, found by Gemini with Google Search a few times a day.
+CREATE TABLE IF NOT EXISTS education_news (
+  id          SERIAL PRIMARY KEY,
+  title       TEXT NOT NULL,
+  summary     TEXT,
+  source      TEXT,
+  url         TEXT NOT NULL UNIQUE,
+  region      TEXT,
+  category    TEXT NOT NULL DEFAULT 'school',   -- school | higher-ed | policy
+  published   TEXT,
+  fetched_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS education_news_fetched_idx ON education_news (fetched_at DESC, id DESC);

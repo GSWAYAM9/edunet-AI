@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileText, ImageIcon, Loader2, PlaySquare, X } from "lucide-react";
 import { FeedAvatar, PostCard, type Media, type Post } from "./PostCard";
+import { NewsCard, type News } from "./NewsCard";
 
 type Me = { id: string; name: string; image: string | null; headline?: string | null };
 type Mode = "post" | "article";
@@ -166,12 +167,19 @@ function ComposerModal({ me, mode: initialMode, focus, onClose, onPosted }: { me
 }
 
 /** LinkedIn-style feed: composer, For you / Network tabs, posts that keep loading as you scroll. */
-export function Feed({ me, initial, initialNext, mode = "home", userId }: {
+type Tab = "foryou" | "network" | "news";
+const NEWS_EVERY = 3; // a news story after every 3 posts in "For you"
+
+export function Feed({ me, initial, initialNext, mode = "home", userId, initialNews = [], initialNewsNext = null }: {
   me: Me; initial: Post[]; initialNext: string | null; mode?: "home" | "user"; userId?: string;
+  initialNews?: News[]; initialNewsNext?: number | null;
 }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const [tab, setTab] = useState<"foryou" | "network">("foryou");
+  const [tab, setTab] = useState<Tab>("foryou");
+  const [news, setNews] = useState<News[]>(initialNews);
+  const [newsNext, setNewsNext] = useState<number | null>(initialNewsNext);
+  const newsLoading = useRef(false);
   const [posts, setPosts] = useState<Post[]>(initial);
   const [next, setNext] = useState<string | null>(initialNext);
   const [loading, setLoading] = useState(false);
@@ -196,13 +204,32 @@ export function Feed({ me, initial, initialNext, mode = "home", userId }: {
     } finally { loadingRef.current = false; setLoading(false); }
   }, [mode, userId]);
 
+  const loadNews = useCallback(async (offset: number) => {
+    if (newsLoading.current) return;
+    newsLoading.current = true; setLoading(true);
+    try {
+      const r = await fetch(`/api/news?offset=${offset}`);
+      const d = await r.json();
+      if (r.ok) {
+        setNews((n) => (offset === 0 ? d.items : [...n, ...d.items.filter((x: News) => !n.some((y) => y.id === x.id))]));
+        setNewsNext(d.next);
+      }
+    } finally { newsLoading.current = false; setLoading(false); }
+  }, []);
+
+  // Infinite scroll: posts first; in "For you" (and the News tab) keep going with more news once posts run out.
+  const wantsPosts = tab !== "news" && next;
+  const wantsNews = mode === "home" && tab !== "network" && !wantsPosts && newsNext !== null;
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !next) return;
-    const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) load(tab, next, false); }, { rootMargin: "800px 0px" });
+    if (!el || (!wantsPosts && !wantsNews)) return;
+    const io = new IntersectionObserver((es) => {
+      if (!es[0].isIntersecting) return;
+      if (wantsPosts) load(tab, next, false); else if (newsNext !== null) loadNews(newsNext);
+    }, { rootMargin: "800px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [next, tab, load]);
+  }, [next, tab, load, wantsPosts, wantsNews, newsNext, loadNews]);
 
   useEffect(() => {
     if (mode === "home" && sp.get("compose")) {
@@ -212,10 +239,24 @@ export function Feed({ me, initial, initialNext, mode = "home", userId }: {
     }
   }, [sp, mode, router]);
 
-  function switchTab(t: "foryou" | "network") {
+  function switchTab(t: Tab) {
     if (t === tab) return;
-    setTab(t); setPosts([]); setNext(null);
+    setTab(t);
+    if (t === "news") { if (!news.length) loadNews(0); return; }
+    setPosts([]); setNext(null);
     load(t, null, true);
+  }
+
+  // "For you": a news story after every few posts; once posts run out, the rest of the news follows.
+  const items: ({ kind: "post"; p: Post } | { kind: "news"; n: News })[] = [];
+  if (tab === "news") news.forEach((n) => items.push({ kind: "news", n }));
+  else {
+    let k = 0;
+    posts.forEach((p, i) => {
+      items.push({ kind: "post", p });
+      if (mode === "home" && tab === "foryou" && (i + 1) % NEWS_EVERY === 0 && k < news.length) items.push({ kind: "news", n: news[k++] });
+    });
+    if (mode === "home" && tab === "foryou" && !next) while (k < news.length) items.push({ kind: "news", n: news[k++] });
   }
   function posted(msg?: string) {
     setComposer(null);
@@ -229,7 +270,7 @@ export function Feed({ me, initial, initialNext, mode = "home", userId }: {
       {mode === "home" && (
         <>
           <div className="card flex gap-1 p-1.5">
-            {([["foryou", "For you"], ["network", "Network"]] as const).map(([id, l]) => (
+            {([["foryou", "For you"], ["network", "Network"], ["news", "Education News"]] as const).map(([id, l]) => (
               <button key={id} onClick={() => switchTab(id)} className={`relative flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold sm:flex-none sm:px-6 ${tab === id ? "text-ink-900" : "text-ink-900/50 hover:bg-paper"}`}>
                 {l}{tab === id && <span className="absolute inset-x-4 -bottom-1.5 h-0.5 rounded-full bg-ink-900" />}
               </button>
@@ -247,14 +288,22 @@ export function Feed({ me, initial, initialNext, mode = "home", userId }: {
             </div>
           </div>
           {toast && <p className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{toast}</p>}
-          <div className="flex items-center gap-2 px-1 text-xs text-ink-900/45"><span className="h-px flex-1 bg-ink-900/10" /> {tab === "foryou" ? "Latest from everyone" : "From you and people you follow"}</div>
+          <div className="flex items-center gap-2 px-1 text-xs text-ink-900/45"><span className="h-px flex-1 bg-ink-900/10" /> {tab === "foryou" ? "Latest from everyone, with education news" : tab === "network" ? "From you and people you follow" : "School, college and policy news from around the world · updated every few hours"}</div>
         </>
       )}
 
-      {posts.map((p) => <PostCard key={p.id} post={p} me={me} onDeleted={(id) => setPosts((x) => x.filter((y) => y.id !== id))} />)}
+      {items.map((it) => it.kind === "post"
+        ? <PostCard key={`p${it.p.id}`} post={it.p} me={me} onDeleted={(id) => setPosts((x) => x.filter((y) => y.id !== id))} />
+        : <NewsCard key={`n${it.n.id}`} n={it.n} />)}
 
       {loading && <div className="flex justify-center py-6 text-ink-900/45"><Loader2 className="animate-spin" /></div>}
-      {!loading && posts.length === 0 && (
+      {!loading && tab === "news" && news.length === 0 && (
+        <div className="card p-8 text-center">
+          <p className="font-semibold">Education news is on its way.</p>
+          <p className="mt-1 text-sm text-ink-900/55">Stories are gathered from around the world every few hours. Check back in a minute.</p>
+        </div>
+      )}
+      {!loading && tab !== "news" && items.length === 0 && (
         <div className="card p-8 text-center">
           <p className="font-semibold">{mode === "user" ? "No posts yet." : tab === "network" ? "Nothing from your network yet." : "No posts yet."}</p>
           <p className="mt-1 text-sm text-ink-900/55">
@@ -262,7 +311,7 @@ export function Feed({ me, initial, initialNext, mode = "home", userId }: {
           </p>
         </div>
       )}
-      {!loading && posts.length > 0 && !next && <p className="py-4 text-center text-xs text-ink-900/40">You&apos;re all caught up.</p>}
+      {!loading && items.length > 0 && !wantsPosts && !wantsNews && <p className="py-4 text-center text-xs text-ink-900/40">You&apos;re all caught up.</p>}
       <div ref={sentinel} className="h-1" />
 
       {composer && <ComposerModal me={me} mode={composer.mode} focus={composer.focus} onClose={() => setComposer(null)} onPosted={posted} />}

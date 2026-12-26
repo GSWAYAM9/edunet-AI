@@ -97,7 +97,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
 }
 
 /** Google's grounding links are redirects; follow one hop to get the real page address. */
-async function resolveRedirect(uri: string): Promise<string> {
+export async function resolveRedirect(uri: string): Promise<string> {
   if (!/vertexaisearch\.cloud\.google\.com/.test(uri)) return uri;
   try {
     const r = await fetch(uri, { redirect: "manual", signal: AbortSignal.timeout(5_000), cache: "no-store" });

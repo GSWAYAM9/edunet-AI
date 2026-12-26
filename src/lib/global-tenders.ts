@@ -272,7 +272,7 @@ Only if your searches found nothing at all, output exactly: NONE`;
       const url = proposed && !/vertexaisearch/.test(proposed) && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
       return {
         title,
-        buyer: /^(school|university|college|ministry|district|school district|department)$/i.test(buyer ?? "") ? null : dash(buyer),
+        buyer: /^(school|university|college|ministry|district|school district|department)$/i.test(buyer ?? "") ? null : dash(buyer?.replace(/_\d+$/, "")),
         location: dash(location) ?? (worldwide ? null : p.country),
         value: dash(value),
         quantity: dash(quantity),

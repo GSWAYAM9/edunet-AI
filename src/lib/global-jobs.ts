@@ -33,7 +33,7 @@ export type GlobalSearch = {
   note?: string;
   diag?: Record<string, unknown>; // admin-only troubleshooting info (stripped for everyone else)
 };
-export type GlobalParams = { category: JobCategory; country: string; city?: string; keywords?: string; page?: number };
+export type GlobalParams = { category: JobCategory; country: string; state?: string; city?: string; keywords?: string; lane?: number };
 
 export const GLOBAL_COUNTRIES = [
   "United States", "United Kingdom", "Canada", "Australia", "New Zealand", "Ireland", "India", "United Arab Emirates",
@@ -42,18 +42,76 @@ export const GLOBAL_COUNTRIES = [
   "Italy", "Spain", "Poland", "South Africa", "Kenya", "Nigeria", "Egypt", "Brazil", "Mexico",
 ];
 
+/** Each search fans out into LANES_PER_PAGE parallel "lanes", each covering a different kind of source; "More results" runs the next set. */
+export const LANES_PER_PAGE = 5;
 export const MAX_PAGES = 3;
+export const MAX_LANE = LANES_PER_PAGE * MAX_PAGES;
 
 const ROLE_LABEL: Record<JobCategory, string> = {
   principal: "principal / head of school", "vice-principal": "vice principal / deputy head", teacher: "teacher", administrative: "school administrative / office staff",
 };
+/** Other titles the same job is advertised under, so lanes on later pages catch differently-worded adverts. */
+const ROLE_SYNONYMS: Record<JobCategory, string> = {
+  principal: "principal, head of school, headteacher, headmaster, headmistress, school director, school leader, head of campus",
+  "vice-principal": "vice principal, deputy head, assistant principal, deputy principal, head of section, academic coordinator, head of primary / secondary",
+  teacher: "teacher, educator, PGT, TGT, PRT, faculty, subject teacher, homeroom teacher, lecturer (school)",
+  administrative: "school administrator, office manager, admissions officer, registrar, accountant, school business manager, front office, HR executive at a school",
+};
 
-/** Each "page" searches a different kind of source, so "More results" brings genuinely new vacancies. */
-const PAGE_FOCUS = [
-  "Search major job boards and education job sites (for example LinkedIn Jobs, Indeed, TES, Naukri, Bayt, GulfTalent, SchoolSpring, Seek, TeachAway, Search Associates).",
-  "Search schools' own careers / vacancies pages, school group career sites and government or district school job portals.",
-  "Search education recruitment agencies and international school recruitment sites, and newer postings not on the biggest job boards.",
-];
+/** The job sites that matter in each country (the rest of the world falls back to international boards). */
+const COUNTRY_BOARDS: Record<string, { boards: string; public: string }> = {
+  India: { boards: "Naukri, Indeed India, LinkedIn, foundit (Monster), Shine, TimesJobs, Apna, WorkIndia, Teachers.Ind / TeacherJob portals", public: "KVS, NVS, state teacher recruitment boards (TET/TRB), DSSSB, army public schools, and state education department notices" },
+  "United States": { boards: "Indeed, LinkedIn, SchoolSpring, K12JobSpot, EDJOIN, Frontline / AppliTrack, Glassdoor, ZipRecruiter, HigherEdJobs", public: "school districts' HR / careers pages, state education job boards (e.g. REAP, TEAM, PA-Educator)" },
+  "United Kingdom": { boards: "Teaching Vacancies (DfE), TES, Eteach, Guardian Jobs, Indeed UK, LinkedIn, Reed, myjobscotland", public: "local authority and academy trust vacancies pages" },
+  Ireland: { boards: "EducationPosts.ie, Indeed Ireland, LinkedIn, IrishJobs, publicjobs.ie", public: "Education and Training Boards (ETB) vacancies pages" },
+  Canada: { boards: "Indeed Canada, LinkedIn, Applytoeducation, Job Bank, Eluta, Workopolis", public: "school boards' and divisions' careers pages" },
+  Australia: { boards: "Seek, Indeed Australia, LinkedIn, Jora, Teach.NSW / Teach Queensland, Education Jobs Victoria (Recruitment Online)", public: "state education departments and Catholic education offices" },
+  "New Zealand": { boards: "Education Gazette, Seek NZ, Trade Me Jobs, Indeed NZ, LinkedIn", public: "schools' own vacancies pages" },
+  "United Arab Emirates": { boards: "Bayt, GulfTalent, Naukrigulf, Indeed UAE, LinkedIn, TES, Dubizzle Jobs", public: "GEMS, Aldar Education, Taaleem, Bloom, Nord Anglia and ADEK / KHDA school careers pages" },
+  "Saudi Arabia": { boards: "Bayt, GulfTalent, Naukrigulf, Indeed Saudi, LinkedIn, TES", public: "international school groups' careers pages" },
+  Qatar: { boards: "Bayt, GulfTalent, Naukrigulf, Indeed Qatar, LinkedIn, TES", public: "Qatar Foundation and school groups' careers pages" },
+  Oman: { boards: "Bayt, GulfTalent, Naukrigulf, LinkedIn, TES", public: "schools' own careers pages" },
+  Kuwait: { boards: "Bayt, GulfTalent, Naukrigulf, LinkedIn, TES", public: "schools' own careers pages" },
+  Bahrain: { boards: "Bayt, GulfTalent, Naukrigulf, LinkedIn, TES", public: "schools' own careers pages" },
+  Singapore: { boards: "MyCareersFuture, JobStreet, LinkedIn, Indeed Singapore, TES", public: "MOE and international schools' careers pages" },
+  Malaysia: { boards: "JobStreet, Hiredly, LinkedIn, Indeed Malaysia, TES", public: "international and private school groups' careers pages" },
+  "Hong Kong": { boards: "JobsDB, CTgoodjobs, LinkedIn, TES, Indeed HK", public: "schools' own vacancies pages" },
+  China: { boards: "TES, TeachAway, LinkedIn, Dave's ESL Cafe, eChinacities, Zhaopin", public: "international and bilingual school groups' careers pages" },
+  "South Africa": { boards: "PNet, Careers24, Indeed South Africa, LinkedIn, EduPosts, Jobmail", public: "provincial education department vacancy circulars and independent schools' pages" },
+  Kenya: { boards: "BrighterMonday, MyJobMag Kenya, Fuzu, LinkedIn, Indeed Kenya", public: "TSC adverts and schools' own pages" },
+  Nigeria: { boards: "Jobberman, MyJobMag, Hot Nigerian Jobs, LinkedIn, Indeed Nigeria", public: "state SUBEB / teaching service commission adverts and private schools' pages" },
+};
+const INTL_BOARDS = "LinkedIn, Indeed, TES, TeachAway, Search Associates, Schrole, ISS (International Schools Services), Glassdoor";
+
+type Lane = { focus: string; titles: "main" | "synonyms" };
+function laneFor(country: string, lane: number): Lane {
+  const c = COUNTRY_BOARDS[country];
+  const lanes: Lane[] = [
+    // Page 1: the biggest sources
+    { focus: `Search the major job boards: ${c?.boards ?? INTL_BOARDS}.`, titles: "main" },
+    { focus: "Search LinkedIn Jobs and Indeed specifically (site:linkedin.com/jobs, site:indeed.com and the country's Indeed site).", titles: "main" },
+    { focus: "Search schools' own careers / vacancies pages and school groups' career sites (search for 'careers', 'vacancies', 'we are hiring', 'join our team' on school websites).", titles: "main" },
+    { focus: `Search government, public and district school recruitment: ${c?.public ?? "national and regional education departments and public school systems"}.`, titles: "main" },
+    { focus: `Search education and international-school recruiters: ${c ? `${c.boards.split(",").slice(0, 3).join(",")}, ` : ""}TES, TeachAway, Search Associates, Schrole, ISS, Teachanywhere, Satis Education, Protocol Education and local education recruitment agencies.`, titles: "main" },
+    // Page 2: same sources, other titles
+    { focus: `Search the major job boards: ${c?.boards ?? INTL_BOARDS}.`, titles: "synonyms" },
+    { focus: "Search LinkedIn Jobs, Indeed and Glassdoor.", titles: "synonyms" },
+    { focus: "Search schools' own careers pages and school groups' career sites.", titles: "synonyms" },
+    { focus: "Search for adverts posted in the last 7 days on any job site, school website or newspaper jobs section.", titles: "main" },
+    { focus: "Search newspaper and classified job sections, Facebook / social media school hiring posts that link to an application page, and education association job boards.", titles: "main" },
+    // Page 3: deeper / wider
+    { focus: "Search second-tier and regional job sites and aggregators (for example Jooble, Adzuna, Careerjet, Talent.com, SimplyHired, Jobrapido) for adverts that link to the school's application page.", titles: "main" },
+    { focus: "Search CBSE / ICSE / IB / Cambridge / American-curriculum / British-curriculum school vacancies (whichever curricula are used in this place).", titles: "synonyms" },
+    { focus: "Search private, international, boarding and chain schools' recruitment pages and their applicant tracking systems (Workday, Teamtailor, Greenhouse, Lever, iCIMS, SmartRecruiters, TalentEd, Frontline).", titles: "synonyms" },
+    { focus: "Search for adverts posted in the last 30 days that the biggest job boards may not carry, including nearby towns.", titles: "synonyms" },
+    { focus: `Search the major job boards again with different search terms: ${c?.boards ?? INTL_BOARDS}.`, titles: "synonyms" },
+  ];
+  return lanes[(lane - 1) % lanes.length];
+}
+
+/** The search model: a stronger model finds more adverts; falls back to the default model if it isn't available. */
+const SEARCH_MODEL = process.env.GEMINI_SEARCH_MODEL || "gemini-3.5-flash";
+let searchModelOk = true;
 
 const TTL_HOURS = 6;
 
@@ -72,11 +130,12 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
   const params = {
     category: p.category,
     country: p.country.trim(),
+    state: (p.state ?? "").trim().slice(0, 60),
     city: (p.city ?? "").trim().slice(0, 60),
     keywords: (p.keywords ?? "").trim().slice(0, 80),
-    page: Math.min(Math.max(p.page ?? 1, 1), MAX_PAGES),
+    lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 5, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 6, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -94,6 +153,24 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     );
   }
   return result;
+}
+
+/** For a direct link Google didn't vouch for: open it and check the advert is really there (a reference number, or most of the title's words). */
+export async function pageShows(url: string, reference: string | undefined, title: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, {
+      redirect: "follow", signal: AbortSignal.timeout(8_000), cache: "no-store",
+      headers: { "user-agent": "Mozilla/5.0 (compatible; EduConnectLinkCheck/1.0)", accept: "text/html" },
+    });
+    if (!r.ok) return false;
+    const text = (await r.text()).slice(0, 600_000).toLowerCase().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const ref = (reference ?? "").trim().toLowerCase();
+    if (ref.length >= 4 && ref !== "-" && text.includes(ref)) return true;
+    const words = [...new Set(title.toLowerCase().match(/[a-z]{5,}/g) ?? [])];
+    return words.length >= 2 && words.filter((w) => text.includes(w)).length >= Math.min(4, Math.ceil(words.length * 0.6));
+  } catch {
+    return false;
+  }
 }
 
 /** Google's grounding links are redirects; follow one hop to get the real page address. */
@@ -125,33 +202,53 @@ export async function linkWorks(url: string): Promise<boolean> {
 type Draft = { fields: string[]; desc: string; req: string; lines: string[] };
 
 async function fromWeb(p: Required<GlobalParams>): Promise<GlobalSearch> {
-  const place = [p.city, p.country].filter(Boolean).join(", ");
-  const role = [p.keywords, ROLE_LABEL[p.category]].filter(Boolean).join(" ");
-  const prompt = `Use Google Search to find school job vacancies for: ${role} in ${place}.
+  const place = [p.city, p.state, p.country].filter(Boolean).join(", ");
+  const L = laneFor(p.country, p.lane);
+  const titles = L.titles === "synonyms" ? ROLE_SYNONYMS[p.category] : ROLE_LABEL[p.category];
+  const role = [p.keywords, titles].filter(Boolean).join(" — ");
+  const near = p.city ? `in or near ${place}` : p.state ? `anywhere in ${place}` : `anywhere in ${p.country}`;
+  const prompt = `Use Google Search to find as many currently open school job vacancies as you can for: ${role}, ${near}.
 Today's date: ${new Date().toISOString().slice(0, 10)}.
-${PAGE_FOCUS[p.page - 1]}
+${L.focus}
+Run several different searches (vary the job title, the place name${p.city ? " and nearby areas" : p.state ? " and the main cities in it" : " and the main cities"}, and the site) and keep going until you have at least 10 vacancies or have truly run out.
 Rules:
 - Only include vacancies that are currently open (closing date not passed) and advertised on a real web page you found in the search results.
+- Each vacancy must be a single advert at a school / school group / education employer, not a search-results page or a list of many jobs.
 - Never invent a vacancy, salary, date or link. If a detail isn't on the page, write -.
-- The apply link must be the exact address of the vacancy or application page as shown in your search results.
-List up to 10 vacancies. For each vacancy output exactly these three lines and nothing else:
-JOB: <job title> | <school or employer> | <city, country> | <salary as advertised, with currency, or -> | <full-time / part-time / contract, or -> | <date posted, or -> | <closing date, or -> | <apply link>
+- The apply link must be the exact address of that vacancy's advert or application page as shown in your search results.
+List up to 15 vacancies. For each vacancy output exactly these three lines and nothing else:
+JOB: <job title> | <school or employer> | <city, state, country> | <salary as advertised, with currency, or -> | <full-time / part-time / contract, or -> | <date posted, or -> | <closing date, or -> | <apply link>
 DESC: <2-3 sentence description of the role and the school, from the advert>
 REQ: <key requirements: qualifications, experience, curriculum, or ->
 If you find no open vacancies, output exactly: NONE`;
 
   // Gemini decides for itself whether to search. A reply with no search sources is from memory, so ask again (firmly) once.
-  const deadline = Date.now() + 50_000;
-  const ask = (text: string) =>
+  const deadline = Date.now() + 52_000;
+  let model = searchModelOk ? SEARCH_MODEL : GEMINI_MODEL;
+  const call = (text: string) =>
     gemini().models.generateContent({
-      model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL,
+      model,
       contents: text,
-      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(28_000, deadline - Date.now()))) },
+      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(45_000, deadline - Date.now()))) },
     });
+  const ask = async (text: string) => {
+    try {
+      return await call(text);
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      if (model !== GEMINI_MODEL && (st === 404 || st === 400 || /not found|not supported|unknown model/i.test((e as Error).message ?? ""))) {
+        console.warn("[worldwide-jobs] search model unavailable, falling back:", model, (e as Error).message?.slice(0, 200));
+        searchModelOk = false;
+        model = GEMINI_MODEL;
+        return call(text);
+      }
+      throw e;
+    }
+  };
   let res = await ask(prompt);
   let attempts = 1;
   const searched = (r: typeof res) => Boolean(r.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) || /vertexaisearch\.cloud\.google\.com\/grounding-api-redirect/.test(r.text ?? "");
-  if (!searched(res) && deadline - Date.now() > 15_000) {
+  if (!searched(res) && deadline - Date.now() > 12_000) {
     attempts++;
     res = await ask(`You MUST run Google Search now (several searches if needed) and only report vacancies from the pages it returns. Do not answer from memory.\n\n${prompt}`);
   }
@@ -198,7 +295,7 @@ If you find no open vacancies, output exactly: NONE`;
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
   const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
-  const prelim = drafts
+  const drafted = drafts
     .map((d) => {
       let webs = backing(d);
       const link = urlIn(d);
@@ -213,7 +310,14 @@ If you find no open vacancies, output exactly: NONE`;
         });
       }
       return { d, webs };
-    })
+    });
+  // A direct link Google didn't vouch for is kept only if the page really shows that vacancy.
+  const checked = await Promise.all(drafted.map(async ({ d, webs }) => {
+    const link = urlIn(d);
+    if (webs.length || !link || GROUNDING.test(link) || !d.fields[0]) return { d, webs };
+    return (await pageShows(link, undefined, `${d.fields[0]} ${d.fields[1] ?? ""}`)) ? { d, webs: [{ uri: link, title: host(link), domain: host(link) }] } : { d, webs };
+  }));
+  const prelim = checked
     .filter(({ d, webs }) => {
       if (!d.fields[0]) return drop("no title");
       if (!webs.length) return drop("not backed by a search result");
@@ -224,7 +328,7 @@ If you find no open vacancies, output exactly: NONE`;
       seen.add(k);
       return true;
     })
-    .slice(0, 10);
+    .slice(0, 15);
 
   // Resolve every Google search-result link once (several vacancies often share one advert page).
   const resolved = new Map<string, string>();
@@ -265,7 +369,7 @@ If you find no open vacancies, output exactly: NONE`;
   );
 
   const diag = {
-    query: `${role} | ${place} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL, attempts,
+    query: `${role} | ${place} | lane ${p.lane}`, model, attempts,
     drafts: drafts.length, kept: jobs.length, dropped, chunks: chunks.length, supports: supports.length, domains: allDomains.slice(0, 12),
     candidateKeys: Object.keys(res.candidates?.[0] ?? {}),
     reply: (res.text ?? "").slice(0, 2500),

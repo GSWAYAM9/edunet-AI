@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { query, queryOne } from "./db";
 import { gemini, GEMINI_MODEL } from "./gemini";
-import { linkWorks, resolveRedirect } from "./global-jobs";
+import { linkWorks, pageShows, resolveRedirect } from "./global-jobs";
 
 /**
  * Live school purchase requirements from outside the platform — tenders, RFPs, RFQs and bids from schools,
@@ -74,24 +74,6 @@ const noLinks = (v: string) => v.replace(/\s*\|?\s*https?:\/\/\S+/g, "").replace
 const dash = (v: string | undefined) => (v && !/^(-|–|n\/?a|not (stated|specified|listed|given|disclosed|available)|unknown|none)$/i.test(v) ? v : null);
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
-
-/** For a direct link Google didn't vouch for: open it and check the notice is really there (its reference number or title). */
-async function pageShows(url: string, reference: string | undefined, title: string): Promise<boolean> {
-  try {
-    const r = await fetch(url, {
-      redirect: "follow", signal: AbortSignal.timeout(8_000), cache: "no-store",
-      headers: { "user-agent": "Mozilla/5.0 (compatible; EduConnectTenderCheck/1.0)", accept: "text/html" },
-    });
-    if (!r.ok) return false;
-    const text = (await r.text()).slice(0, 600_000).toLowerCase().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    const ref = (reference ?? "").trim().toLowerCase();
-    if (ref.length >= 4 && ref !== "-" && text.includes(ref)) return true;
-    const words = [...new Set(title.toLowerCase().match(/[a-z]{5,}/g) ?? [])];
-    return words.length >= 2 && words.filter((w) => text.includes(w)).length >= Math.min(4, Math.ceil(words.length * 0.6));
-  } catch {
-    return false;
-  }
-}
 
 export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch> {
   const params = {

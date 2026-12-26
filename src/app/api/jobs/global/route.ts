@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/session";
 import { query, queryOne } from "@/lib/db";
-import { GLOBAL_COUNTRIES, MAX_PAGES, searchGlobalJobs } from "@/lib/global-jobs";
+import { GLOBAL_COUNTRIES, MAX_LANE, searchGlobalJobs } from "@/lib/global-jobs";
 import { isAdminEmail } from "@/lib/admin";
 
 export const runtime = "nodejs";
@@ -12,12 +12,14 @@ export const maxDuration = 60;
 const Params = z.object({
   category: z.enum(["principal", "vice-principal", "teacher", "administrative"]),
   country: z.string().refine((c) => GLOBAL_COUNTRIES.includes(c), "Unsupported country"),
+  state: z.string().max(60).optional(),
   city: z.string().max(60).optional(),
   keywords: z.string().max(80).optional(),
-  page: z.coerce.number().int().min(1).max(MAX_PAGES).optional(),
+  lane: z.coerce.number().int().min(1).max(MAX_LANE).optional(),
 });
 
-const PER_HOUR = 40;
+// One search runs 5 lanes (5 look-ups), so this allows about 40 fresh searches an hour; saved results are free.
+const PER_HOUR = 200;
 
 export async function GET(req: Request) {
   const session = await getSession();

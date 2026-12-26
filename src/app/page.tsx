@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Check, FileText, Globe, ImageIcon, MessageSquare, PlaySquare, School, Share2, ThumbsUp, Users, Store } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { IntroVideo } from "@/components/IntroVideo";
 import { MODULES } from "@/lib/modules";
 import { getSession } from "@/lib/session";
 
@@ -11,6 +12,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   if (error) redirect(`/sign-in?error=${encodeURIComponent(error.slice(0, 40))}`);
   const session = await getSession().catch(() => null);
   const primaryHref = session ? "/dashboard" : "/sign-up";
+  // Presenter intro video for the hero card. Set INTRO_VIDEO_URL (e.g. a Vercel Blob URL or /educonnect-intro.mp4).
+  const introVideo = process.env.INTRO_VIDEO_URL?.trim() || null;
 
   return (
     <main className="overflow-x-hidden">
@@ -87,6 +90,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 <span className="flex items-center justify-center gap-2 py-2"><ImageIcon size={18} className="text-sky-700" /> Photo</span>
                 <span className="flex items-center justify-center gap-2 py-2"><FileText size={18} className="text-orange-700" /> Article</span>
               </div>
+              {introVideo ? (
+                <div className="bg-paper p-4">
+                  <IntroVideo src={introVideo} poster={process.env.INTRO_VIDEO_POSTER || undefined} />
+                </div>
+              ) : (
               <div className="space-y-3 bg-paper p-5">
                 {[
                   ["Share school moments", "Annual day, science fairs and sports meets — in photos and videos."],
@@ -99,6 +107,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                   </div>
                 ))}
               </div>
+              )}
               <div className="grid grid-cols-3 px-3 py-2 text-sm font-semibold text-ink-900/60">
                 <span className="flex items-center justify-center gap-2 py-2"><ThumbsUp size={17} /> Like</span>
                 <span className="flex items-center justify-center gap-2 py-2"><MessageSquare size={17} /> Comment</span>

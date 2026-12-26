@@ -13,7 +13,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   const session = await getSession().catch(() => null);
   const primaryHref = session ? "/dashboard" : "/sign-up";
   // Presenter intro video for the hero card. Set INTRO_VIDEO_URL (e.g. a Vercel Blob URL or /educonnect-intro.mp4).
-  const introVideo = process.env.INTRO_VIDEO_URL?.trim() || null;
+  const introVideo = process.env.INTRO_VIDEO_URL?.trim() || "/educonnect-intro.mp4";
 
   return (
     <main className="overflow-x-hidden">
@@ -92,7 +92,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               </div>
               {introVideo ? (
                 <div className="bg-paper p-4">
-                  <IntroVideo src={introVideo} poster={process.env.INTRO_VIDEO_POSTER || undefined} />
+                  <IntroVideo src={introVideo} poster={process.env.INTRO_VIDEO_POSTER || "/educonnect-intro.jpg"} />
                 </div>
               ) : (
               <div className="space-y-3 bg-paper p-5">

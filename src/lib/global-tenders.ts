@@ -82,7 +82,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     page: Math.min(Math.max(p.page ?? 1, 1), TENDER_MAX_PAGES),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 2, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 3, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -104,16 +104,16 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
 type Draft = { fields: string[]; desc: string; elig: string; lines: string[] };
 
 /** "Worldwide" searches these regions side by side, so results aren't all from one country. */
-const REGIONS = [
-  "India and South Asia",
-  "the Middle East (UAE, Saudi Arabia, Qatar, Oman) and Africa (Kenya, Nigeria, South Africa, Egypt)",
-  "the United Kingdom, Ireland and Europe",
-  "the United States, Canada, Australia, New Zealand and Southeast Asia",
+const REGIONS: { where: string; hint: string }[] = [
+  { where: "in India", hint: "Look on GeM (gem.gov.in), eprocure.gov.in / CPPP, state e-procurement portals, Samagra Shiksha, Kendriya Vidyalaya and Navodaya Vidyalaya tenders, university tenders, and TendersInfo / Tender Tiger." },
+  { where: "in the Middle East and Africa (UAE, Saudi Arabia, Qatar, Oman, Kenya, Nigeria, South Africa, Egypt)", hint: "Look on Etimad, Dubai eSupply, Abu Dhabi and Qatar tender portals, Kenya PPIP, South Africa eTenders, Nigerian ministry tenders, World Bank / UNICEF / AfDB education procurement, and tender aggregators." },
+  { where: "in the United Kingdom, Ireland and Europe", hint: "Look on Contracts Finder, Find a Tender, Public Contracts Scotland, Sell2Wales, eTenders Ireland, TED (EU), and universities' and academy trusts' procurement pages." },
+  { where: "in the United States, Canada, Australia and New Zealand", hint: "Look on school districts' bids/RFP pages, BidNet, DemandStar, Bonfire, state procurement portals, CanadaBuys/MERX, AusTender, state education departments, and GETS (NZ)." },
 ];
 
 async function fromWeb(p: Required<TenderParams>): Promise<TenderSearch> {
   if (p.country !== WORLDWIDE) return fromRegion(p, `in ${p.country}`, 10);
-  const parts = await Promise.allSettled(REGIONS.map((r) => fromRegion(p, `in ${r}`, 4)));
+  const parts = await Promise.allSettled(REGIONS.map((r) => fromRegion(p, r.where, 5, r.hint)));
   const ok = parts.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   if (!ok.length) throw (parts[0] as PromiseRejectedResult).reason;
   const seen = new Set<string>();
@@ -131,22 +131,22 @@ async function fromWeb(p: Required<TenderParams>): Promise<TenderSearch> {
   };
 }
 
-async function fromRegion(p: Required<TenderParams>, where: string, max: number): Promise<TenderSearch> {
+async function fromRegion(p: Required<TenderParams>, where: string, max: number, hint?: string): Promise<TenderSearch> {
   const worldwide = p.country === WORLDWIDE;
   const what = [p.keywords, CATEGORY_TERMS[p.category] ?? p.category].filter(Boolean).join(" — ");
-  const prompt = `Use Google Search to find open tenders, RFPs, RFQs, bids or purchase requirements from schools, school districts, school boards, universities or education departments for: ${what}, ${where}.
-Today's date: ${new Date().toISOString().slice(0, 10)}.
-${PAGE_FOCUS[p.page - 1]}
+  const prompt = `Search Google for open tenders, RFPs, RFQs or bids from schools, school districts, universities, colleges or education departments ${where} for: ${what}.
+Run several searches, for example "${p.keywords || p.category} tender school", "${p.keywords || p.category} RFP school district", "${p.keywords || p.category} bid university", "supply of ${p.keywords || p.category} for schools tender".
+Today's date: ${new Date().toISOString().slice(0, 10)}. Prefer notices published in the last 60 days whose bid deadline is after today.
+${hint ?? PAGE_FOCUS[p.page - 1]}${hint && p.page > 1 ? `\n${PAGE_FOCUS[p.page - 1]}` : ""}
 Rules:
-- Only include notices that are still open (bid submission deadline is after today) and that state a deadline, and published on a real web page you found in the search results.
-- The buyer must be an education body (school, district, school board, university, college, education ministry or department).
-- Never invent a notice, value, quantity, date or link. If a detail isn't on the page, write -.
-- The link must be the exact address of that one tender notice or bid page as shown in your search results (not a search-results or listing page).
-List up to ${max} notices, most recently published first. For each notice output exactly these three lines and nothing else:
+- Only report notices from web pages your searches actually returned. Never invent a notice, value, quantity, date or link; if a detail isn't on the page, write -.
+- Skip notices whose deadline has already passed.
+- The link must be the address of that one notice as shown in your search results (not a search-results or listing page).
+List up to ${max} notices. For each notice output exactly these three lines and nothing else:
 TENDER: <title of what is being bought> | <buyer's actual name, e.g. Springfield Public Schools or Delhi Directorate of Education> | <city, country> | <estimated value or budget with currency, or -> | <quantity, or -> | <published date, or -> | <bid deadline, or -> | <tender / reference number, or -> | <link>
 DESC: <2-3 sentences: exactly what is required — items, specifications, scope of work, delivery or contract period>
 ELIG: <who can bid and how: eligibility, EMD / bid security, documents, submission method, or ->
-If you find no open notices, output exactly: NONE`;
+Only if your searches found nothing at all, output exactly: NONE`;
 
   const deadline = Date.now() + 50_000;
   const ask = (text: string) =>
@@ -264,7 +264,7 @@ If you find no open notices, output exactly: NONE`;
   );
 
   const diag = {
-    query: `${what} | ${p.country} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL, attempts,
+    query: `${what} | ${where} | page ${p.page}`, model: process.env.GEMINI_SEARCH_MODEL || GEMINI_MODEL, attempts,
     drafts: drafts.length, kept: tenders.length, dropped, chunks: chunks.length, supports: supports.length,
     reply: (res.text ?? "").slice(0, 2500),
   };

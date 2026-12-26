@@ -70,6 +70,7 @@ const ensureCache = () =>
     throw e;
   }));
 const clean = (s: unknown) => (typeof s === "string" ? s.replace(/<[^>]+>/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim() : "");
+const noLinks = (v: string) => v.replace(/\s*\|?\s*https?:\/\/\S+/g, "").replace(/[\s|]+$/, "").trim();
 const dash = (v: string | undefined) => (v && !/^(-|–|n\/?a|not (stated|specified|listed|given|disclosed|available)|unknown|none)$/i.test(v) ? v : null);
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
@@ -81,7 +82,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     page: Math.min(Math.max(p.page ?? 1, 1), TENDER_MAX_PAGES),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 1, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 2, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -102,22 +103,47 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
 
 type Draft = { fields: string[]; desc: string; elig: string; lines: string[] };
 
+/** "Worldwide" searches these regions side by side, so results aren't all from one country. */
+const REGIONS = [
+  "India and South Asia",
+  "the Middle East (UAE, Saudi Arabia, Qatar, Oman) and Africa (Kenya, Nigeria, South Africa, Egypt)",
+  "the United Kingdom, Ireland and Europe",
+  "the United States, Canada, Australia, New Zealand and Southeast Asia",
+];
+
 async function fromWeb(p: Required<TenderParams>): Promise<TenderSearch> {
+  if (p.country !== WORLDWIDE) return fromRegion(p, `in ${p.country}`, 10);
+  const parts = await Promise.allSettled(REGIONS.map((r) => fromRegion(p, `in ${r}`, 4)));
+  const ok = parts.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  if (!ok.length) throw (parts[0] as PromiseRejectedResult).reason;
+  const seen = new Set<string>();
+  const tenders = ok.flatMap((r) => r.tenders).filter((t) => {
+    const k = `${t.title}|${t.buyer ?? ""}`.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return {
+    tenders,
+    searchWidget: ok.find((r) => r.searchWidget)?.searchWidget ?? null,
+    note: tenders.length ? undefined : ok[0].note,
+    diag: { regions: ok.map((r) => r.diag), failed: parts.filter((r) => r.status === "rejected").length },
+  };
+}
+
+async function fromRegion(p: Required<TenderParams>, where: string, max: number): Promise<TenderSearch> {
   const worldwide = p.country === WORLDWIDE;
   const what = [p.keywords, CATEGORY_TERMS[p.category] ?? p.category].filter(Boolean).join(" — ");
-  const where = worldwide
-    ? "anywhere in the world. Give a global mix: include India, the UK, the US, the Middle East, Africa, Asia-Pacific and Europe, with no more than 3 from any one country"
-    : `in ${p.country}`;
   const prompt = `Use Google Search to find open tenders, RFPs, RFQs, bids or purchase requirements from schools, school districts, school boards, universities or education departments for: ${what}, ${where}.
 Today's date: ${new Date().toISOString().slice(0, 10)}.
 ${PAGE_FOCUS[p.page - 1]}
 Rules:
-- Only include notices that are still open (bid submission deadline not passed) and published on a real web page you found in the search results.
+- Only include notices that are still open (bid submission deadline is after today) and that state a deadline, and published on a real web page you found in the search results.
 - The buyer must be an education body (school, district, school board, university, college, education ministry or department).
 - Never invent a notice, value, quantity, date or link. If a detail isn't on the page, write -.
-- The link must be the exact address of the tender notice or bid page as shown in your search results.
-List up to 10 notices. For each notice output exactly these three lines and nothing else:
-TENDER: <title of what is being bought> | <buyer: school / district / university / ministry> | <city, country> | <estimated value or budget with currency, or -> | <quantity, or -> | <published date, or -> | <bid deadline, or -> | <tender / reference number, or -> | <link>
+- The link must be the exact address of that one tender notice or bid page as shown in your search results (not a search-results or listing page).
+List up to ${max} notices, most recently published first. For each notice output exactly these three lines and nothing else:
+TENDER: <title of what is being bought> | <buyer's actual name, e.g. Springfield Public Schools or Delhi Directorate of Education> | <city, country> | <estimated value or budget with currency, or -> | <quantity, or -> | <published date, or -> | <bid deadline, or -> | <tender / reference number, or -> | <link>
 DESC: <2-3 sentences: exactly what is required — items, specifications, scope of work, delivery or contract period>
 ELIG: <who can bid and how: eligibility, EMD / bid security, documents, submission method, or ->
 If you find no open notices, output exactly: NONE`;
@@ -151,8 +177,8 @@ If you find no open notices, output exactly: NONE`;
     else if (drafts.length) {
       const d = drafts[drafts.length - 1];
       d.lines.push(l);
-      if (kind === "DESC") d.desc = clean(m[2]);
-      else d.elig = clean(m[2]);
+      if (kind === "DESC") d.desc = noLinks(clean(m[2]));
+      else d.elig = noLinks(clean(m[2]));
     }
   }
 
@@ -194,12 +220,14 @@ If you find no open notices, output exactly: NONE`;
       if (!webs.length) return drop("not backed by a search result");
       const closes = isoDate(d.fields[6]);
       if (closes && closes < today) return drop("deadline passed");
+      const pub = isoDate(d.fields[5]);
+      if (!closes && (!pub || pub < new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10))) return drop("no deadline and not recent");
       const k = `${d.fields[0]}|${d.fields[1] ?? ""}`.toLowerCase();
       if (seen.has(k)) return drop("duplicate");
       seen.add(k);
       return true;
     })
-    .slice(0, 10);
+    .slice(0, max);
 
   const resolved = new Map<string, string>();
   await Promise.all([...new Set(prelim.flatMap(({ d, webs }) => [...webs.slice(0, 3).map((w) => w.uri!), ...(GROUNDING.test(urlIn(d) ?? "") ? [urlIn(d)!] : [])]))].map(async (u) => resolved.set(u, await resolveRedirect(u))));
@@ -219,7 +247,7 @@ If you find no open notices, output exactly: NONE`;
       const url = proposed && !/vertexaisearch/.test(proposed) && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
       return {
         title,
-        buyer: dash(buyer),
+        buyer: /^(school|university|college|ministry|district|school district|department)$/i.test(buyer ?? "") ? null : dash(buyer),
         location: dash(location) ?? (worldwide ? null : p.country),
         value: dash(value),
         quantity: dash(quantity),

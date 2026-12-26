@@ -48,7 +48,8 @@ const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./,
 async function fetchBeat(beat: (typeof BEATS)[number]) {
   const today = new Date().toISOString().slice(0, 10);
   const prompt = `Use Google Search to find the latest news about ${beat.brief}, from around the world.
-Today is ${today}. Only stories published in the last 7 days, from real news outlets or official sources. Cover different countries.
+Today is ${today}. Only stories published in the last 7 days, from real news outlets or official sources.
+Make it global: at most 2 stories from the United States; include India and several other regions (UK and Europe, Middle East, Asia-Pacific, Africa, the Americas) — search each region separately if needed.
 Never invent a story, date or link. Output up to 8 stories, each as exactly two lines and nothing else:
 NEWS: <headline> | <outlet name> | <country or region> | <publication date, or -> | <link to the article>
 SUM: <2 sentence neutral summary of the story>`;

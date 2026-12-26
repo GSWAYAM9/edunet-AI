@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { STATES } from "@/lib/regions";
 import { Briefcase, Building2, CalendarClock, CalendarDays, ExternalLink, Globe, LoaderCircle, MapPin, Search, Wallet } from "lucide-react";
 
-type Job = { title: string; employer: string | null; location: string | null; salary: string | null; employmentType?: string | null; posted: string | null; closing?: string | null; summary: string | null; requirements?: string | null; url: string; sourceUrl?: string | null; source: string };
+type Job = { title: string; employer: string | null; location: string | null; salary: string | null; employmentType?: string | null; posted: string | null; closing?: string | null; summary: string | null; requirements?: string | null; url: string; listing?: boolean; sourceUrl?: string | null; source: string };
 type Result = { jobs: Job[]; searchWidget?: string | null; cached: boolean; done: number; failed: number; error?: string };
 
 const LANES_PER_PAGE = 5;
@@ -164,7 +164,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
                   {j.requirements && <p className="mt-2 text-sm text-ink-900/65"><b className="font-semibold text-ink-900/80">Requirements:</b> {j.requirements}</p>}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a href={j.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm w-fit">
-                      Apply <ExternalLink size={13} />
+                      {j.listing ? `Find it on ${j.source}` : "Apply"} <ExternalLink size={13} />
                     </a>
                     {j.sourceUrl && (
                       <a href={j.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm w-fit">

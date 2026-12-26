@@ -22,6 +22,7 @@ export type GlobalJob = {
   summary: string | null; // job description
   requirements: string | null;
   url: string; // where to apply
+  listing?: boolean; // the best link found is a job-site search page that lists this vacancy, not the advert itself
   sourceUrl: string | null; // the page the vacancy was found on
   source: string;
 };
@@ -135,7 +136,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 6, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 7, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -153,6 +154,20 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     );
   }
   return result;
+}
+
+/** Job-site search / listing pages (many jobs on one page) rather than one advert. */
+export function isListingPage(url: string): boolean {
+  try {
+    const u = new URL(url);
+    // Only job boards have search pages; a school's own careers page listing its openings is fine.
+    if (!/(^|\.)(indeed|linkedin|naukri|naukrigulf|glassdoor|foundit|monster|shine|timesjobs|jooble|seek|simplyhired|ziprecruiter|bayt|gulftalent|jobstreet|careerjet|talent|adzuna|bebee|apna|workindia|reed|totaljobs|jobrapido|jobsdb|careers24|pnet|jobberman)\./i.test(u.hostname)) return false;
+    const path = u.pathname.toLowerCase();
+    if (/(^|\/)(q-|m\/jobs|jobs\/search|search|find-jobs|job-search)/.test(path) || /-jobs-in-|jobs-in-[a-z]|\/[a-z-]+-jobs(\.html)?\/?$/.test(path)) return true;
+    return ["q", "keywords", "search", "query"].some((k) => u.searchParams.has(k));
+  } catch {
+    return false;
+  }
 }
 
 /** For a direct link Google didn't vouch for: open it and check the advert is really there (a reference number, or most of the title's words). */
@@ -357,7 +372,9 @@ If you find no open vacancies, output exactly: NONE`;
       const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
       // A bare home page ("https://www.teachaway.com") isn't an application link: use the advert page instead.
       const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
-      const apply = proposed && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      let apply = proposed && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      // Prefer a single-advert page over a job-site search page when we have both.
+      if (isListingPage(apply) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) apply = sourceUrl;
 
       return {
         title,
@@ -370,7 +387,8 @@ If you find no open vacancies, output exactly: NONE`;
         summary: dash(d.desc),
         requirements: dash(d.req),
         url: apply,
-        sourceUrl: sourceUrl !== apply ? sourceUrl : null,
+        listing: isListingPage(apply) || undefined,
+        sourceUrl: sourceUrl !== apply && !isListingPage(sourceUrl) ? sourceUrl : null,
         source: (/vertexaisearch/.test(apply) ? "" : host(apply)) || (webs[0].domain || webs[0].title || "web").replace(/^www\./, ""),
       };
     }),

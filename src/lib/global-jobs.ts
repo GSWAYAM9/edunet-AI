@@ -109,7 +109,7 @@ export async function resolveRedirect(uri: string): Promise<string> {
 }
 
 /** True unless the page clearly doesn't exist. Job sites often block bots (403 etc.), which still counts as "exists". */
-async function linkWorks(url: string): Promise<boolean> {
+export async function linkWorks(url: string): Promise<boolean> {
   try {
     const r = await fetch(url, {
       method: "GET", redirect: "follow", signal: AbortSignal.timeout(6_000), cache: "no-store",

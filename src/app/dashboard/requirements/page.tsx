@@ -6,6 +6,8 @@ import { VENDOR_CATEGORIES } from "@/lib/modules";
 import { vendorCategories, vendorsForRequirement } from "@/lib/matching";
 import { Empty, Field, FormPanel, PageHeader, Tabs, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
+import { GLOBAL_COUNTRIES } from "@/lib/global-jobs";
+import { WorldwideTenders } from "./WorldwideTenders";
 import { closeRequirement, postRequirement, setQuoteStatus, submitQuote } from "../actions";
 
 export const metadata = { title: "School Requirements – Principals Connect AI" };
@@ -17,13 +19,17 @@ export default async function RequirementsPage({ searchParams }: { searchParams:
   const u = await requireUser();
   const isVendor = u.role === "vendor";
   if (isVendor) {
-    const tab = t === "quotes" ? "quotes" : "open";
+    const tab = t === "quotes" ? "quotes" : t === "worldwide" ? "worldwide" : "open";
     return (
       <>
-        <PageHeader icon={ClipboardCheck} accent="bg-emerald-600" title={tab === "quotes" ? "Submit Quotation" : "School Requirements"}
-          subtitle="Vendor Matching AI ranks open school requirements by how well they fit your products. Quote directly; schools are notified instantly." />
-        <Tabs base="/dashboard/requirements" current={tab} tabs={[{ id: "open", label: "✨ Open requirements for you" }, { id: "quotes", label: "My quotations" }]} />
-        {tab === "open" ? <VendorOpen userId={u.id} profileCategory={u.vendorCategory ?? null} /> : <MyQuotes userId={u.id} />}
+        <PageHeader icon={ClipboardCheck} accent="bg-emerald-600" title={tab === "quotes" ? "Submit Quotation" : tab === "worldwide" ? "Worldwide School Tenders" : "School Requirements"}
+          subtitle={tab === "worldwide"
+            ? "Open tenders, RFPs and RFQs from schools, districts, universities and education ministries around the world — with what they need, budgets and bid deadlines."
+            : "Vendor Matching AI ranks open school requirements by how well they fit your products. Quote directly; schools are notified instantly."} />
+        <Tabs base="/dashboard/requirements" current={tab} tabs={[{ id: "open", label: "✨ Open requirements for you" }, { id: "worldwide", label: "🌍 Worldwide tenders (live)" }, { id: "quotes", label: "My quotations" }]} />
+        {tab === "open" && <VendorOpen userId={u.id} profileCategory={u.vendorCategory ?? null} />}
+        {tab === "worldwide" && <WorldwideTenders categories={VENDOR_CATEGORIES} countries={GLOBAL_COUNTRIES} defaultCategory={(await vendorCategories(u.id, u.vendorCategory ?? null))[0] ?? u.vendorCategory ?? ""} />}
+        {tab === "quotes" && <MyQuotes userId={u.id} />}
       </>
     );
   }

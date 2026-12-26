@@ -225,22 +225,30 @@ If you find no open vacancies, output exactly: NONE`;
   // Gemini decides for itself whether to search. A reply with no search sources is from memory, so ask again (firmly) once.
   const deadline = Date.now() + 110_000;
   let model = searchModelOk ? SEARCH_MODEL : GEMINI_MODEL;
-  const call = (text: string) =>
+  const call = (text: string, m: string, ms: number) =>
     gemini().models.generateContent({
-      model,
+      model: m,
       contents: text,
-      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(95_000, deadline - Date.now()))) },
+      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(ms, deadline - Date.now()))) },
     });
+  const isTimeout = (e: unknown) => ["TimeoutError", "AbortError"].includes((e as Error).name) || /aborted|timeout/i.test((e as Error).message ?? "");
   const ask = async (text: string) => {
+    if (model === GEMINI_MODEL) return call(text, model, 95_000);
     try {
-      return await call(text);
+      // The stronger model searches deeper but can run long: give it 55s, then hand over to the fast model.
+      return await call(text, model, 55_000);
     } catch (e) {
       const st = (e as { status?: number }).status;
-      if (model !== GEMINI_MODEL && (st === 404 || st === 400 || /not found|not supported|unknown model/i.test((e as Error).message ?? ""))) {
+      if (st === 404 || st === 400 || /not found|not supported|unknown model/i.test((e as Error).message ?? "")) {
         console.warn("[worldwide-jobs] search model unavailable, falling back:", model, (e as Error).message?.slice(0, 200));
         searchModelOk = false;
         model = GEMINI_MODEL;
-        return call(text);
+        return call(text, model, 95_000);
+      }
+      if (isTimeout(e) && deadline - Date.now() > 15_000) {
+        console.warn("[worldwide-jobs] search model timed out, using the fast model for this lane");
+        model = GEMINI_MODEL;
+        return call(text, model, 95_000);
       }
       throw e;
     }

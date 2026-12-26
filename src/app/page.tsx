@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Check, FileText, Globe, ImageIcon, MessageSquare, PlaySquare, School, Share2, ThumbsUp, Users, Store } from "lucide-react";
+import { ArrowRight, Check, FileText, Globe, ImageIcon, PlaySquare, School, Users, Store } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { IntroVideo } from "@/components/IntroVideo";
 import { MODULES } from "@/lib/modules";
@@ -78,42 +78,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             </dl>
           </div>
 
-          {/* Feed preview */}
+          {/* Intro video */}
           <div className="relative">
-            <div className="floaty card relative overflow-hidden p-0 text-ink-900 shadow-2xl shadow-black/30">
-              <div className="flex items-center gap-3 p-5">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink-900 text-white"><School size={20} /></span>
-                <div className="flex-1 rounded-full border border-ink-900/15 px-5 py-3 text-sm font-semibold text-ink-900/55">Start a post</div>
+            {introVideo ? (
+              <div className="floaty overflow-hidden rounded-2xl shadow-2xl shadow-black/30 ring-1 ring-white/10">
+                <IntroVideo src={introVideo} poster={process.env.INTRO_VIDEO_POSTER || "/educonnect-intro.jpg"} />
               </div>
-              <div className="grid grid-cols-3 border-b border-ink-900/5 px-3 pb-3 text-sm font-semibold text-ink-900/70">
-                <span className="flex items-center justify-center gap-2 py-2"><PlaySquare size={18} className="text-emerald-700" /> Video</span>
-                <span className="flex items-center justify-center gap-2 py-2"><ImageIcon size={18} className="text-sky-700" /> Photo</span>
-                <span className="flex items-center justify-center gap-2 py-2"><FileText size={18} className="text-orange-700" /> Article</span>
-              </div>
-              {introVideo ? (
-                <div className="bg-paper p-4">
-                  <IntroVideo src={introVideo} poster={process.env.INTRO_VIDEO_POSTER || "/educonnect-intro.jpg"} />
-                </div>
-              ) : (
-              <div className="space-y-3 bg-paper p-5">
-                {[
-                  ["Share school moments", "Annual day, science fairs and sports meets — in photos and videos."],
-                  ["Write articles", "Leadership lessons, policies and ideas that worked in your school."],
-                  ["Like, comment, follow", "Discuss with principals, teachers and vendors worldwide."],
-                ].map(([t, d]) => (
-                  <div key={t} className="rounded-xl bg-white p-3.5 ring-1 ring-ink-900/5">
-                    <p className="text-sm font-semibold">{t}</p>
-                    <p className="text-xs text-ink-900/60">{d}</p>
-                  </div>
-                ))}
-              </div>
-              )}
-              <div className="grid grid-cols-3 px-3 py-2 text-sm font-semibold text-ink-900/60">
-                <span className="flex items-center justify-center gap-2 py-2"><ThumbsUp size={17} /> Like</span>
-                <span className="flex items-center justify-center gap-2 py-2"><MessageSquare size={17} /> Comment</span>
-                <span className="flex items-center justify-center gap-2 py-2"><Share2 size={17} /> Share</span>
-              </div>
-            </div>
+            ) : null}
           </div>
         </div>
       </section>

@@ -138,7 +138,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
           </div>
           {result.jobs.length === 0 ? (
             loading ? (
-              <div className="card flex items-center justify-center gap-2 px-6 py-10 text-sm text-ink-900/60"><LoaderCircle size={16} className="animate-spin" /> Searching the web for live vacancies… results appear here as each source finishes (up to about a minute).</div>
+              <div className="card flex items-center justify-center gap-2 px-6 py-10 text-sm text-ink-900/60"><LoaderCircle size={16} className="animate-spin" /> Searching the web for live vacancies… results appear here as each source finishes (usually within a minute; some sources take up to two).</div>
             ) : (
               <div className="card px-6 py-10 text-center text-sm text-ink-900/60">No live vacancies found for this search. Try another state or city, a broader keyword, or &ldquo;More results&rdquo;.</div>
             )

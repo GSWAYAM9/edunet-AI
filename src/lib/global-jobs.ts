@@ -223,13 +223,13 @@ REQ: <key requirements: qualifications, experience, curriculum, or ->
 If you find no open vacancies, output exactly: NONE`;
 
   // Gemini decides for itself whether to search. A reply with no search sources is from memory, so ask again (firmly) once.
-  const deadline = Date.now() + 52_000;
+  const deadline = Date.now() + 110_000;
   let model = searchModelOk ? SEARCH_MODEL : GEMINI_MODEL;
   const call = (text: string) =>
     gemini().models.generateContent({
       model,
       contents: text,
-      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(45_000, deadline - Date.now()))) },
+      config: { tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(Math.max(5_000, Math.min(95_000, deadline - Date.now()))) },
     });
   const ask = async (text: string) => {
     try {

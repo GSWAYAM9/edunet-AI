@@ -168,7 +168,7 @@ function ComposerModal({ me, mode: initialMode, focus, onClose, onPosted }: { me
 
 /** LinkedIn-style feed: composer, For you / Network tabs, posts that keep loading as you scroll. */
 type Tab = "foryou" | "network" | "news";
-const NEWS_EVERY = 3; // a news story after every 3 posts in "For you"
+const NEWS_EVERY = 2; // one feed, like LinkedIn: a news story after every 2 posts
 
 export function Feed({ me, initial, initialNext, mode = "home", userId, initialNews = [], initialNewsNext = null }: {
   me: Me; initial: Post[]; initialNext: string | null; mode?: "home" | "user"; userId?: string;
@@ -176,7 +176,7 @@ export function Feed({ me, initial, initialNext, mode = "home", userId, initialN
 }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const [tab, setTab] = useState<Tab>("foryou");
+  const tab = "foryou" as Tab; // single LinkedIn-style feed: posts and education news together
   const [news, setNews] = useState<News[]>(initialNews);
   const [newsNext, setNewsNext] = useState<number | null>(initialNewsNext);
   const newsLoading = useRef(false);
@@ -239,13 +239,6 @@ export function Feed({ me, initial, initialNext, mode = "home", userId, initialN
     }
   }, [sp, mode, router]);
 
-  function switchTab(t: Tab) {
-    if (t === tab) return;
-    setTab(t);
-    if (t === "news") { if (!news.length) loadNews(0); return; }
-    setPosts([]); setNext(null);
-    load(t, null, true);
-  }
 
   // "For you": a news story after every few posts; once posts run out, the rest of the news follows.
   const items: ({ kind: "post"; p: Post } | { kind: "news"; n: News })[] = [];
@@ -269,13 +262,6 @@ export function Feed({ me, initial, initialNext, mode = "home", userId, initialN
     <div className="space-y-3">
       {mode === "home" && (
         <>
-          <div className="card flex gap-1 p-1.5">
-            {([["foryou", "For you"], ["network", "Network"], ["news", "Education News"]] as const).map(([id, l]) => (
-              <button key={id} onClick={() => switchTab(id)} className={`relative flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold sm:flex-none sm:px-6 ${tab === id ? "text-ink-900" : "text-ink-900/50 hover:bg-paper"}`}>
-                {l}{tab === id && <span className="absolute inset-x-4 -bottom-1.5 h-0.5 rounded-full bg-ink-900" />}
-              </button>
-            ))}
-          </div>
           <div className="card p-4">
             <div className="flex items-center gap-3">
               <FeedAvatar name={me.name} image={me.image} size={48} />
@@ -288,7 +274,7 @@ export function Feed({ me, initial, initialNext, mode = "home", userId, initialN
             </div>
           </div>
           {toast && <p className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{toast}</p>}
-          <div className="flex items-center gap-2 px-1 text-xs text-ink-900/45"><span className="h-px flex-1 bg-ink-900/10" /> {tab === "foryou" ? "Latest from everyone, with education news" : tab === "network" ? "From you and people you follow" : "School, college and policy news from around the world · updated every few hours"}</div>
+          <div className="flex items-center gap-2 px-1 text-xs text-ink-900/45"><span className="h-px flex-1 bg-ink-900/10" /> Posts from the community and education news from around the world</div>
         </>
       )}
 

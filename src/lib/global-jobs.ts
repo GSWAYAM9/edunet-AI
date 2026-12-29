@@ -173,7 +173,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 10, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 11, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -208,6 +208,35 @@ export function parseAdvertDate(v: string | undefined | null, country = ""): str
   if (Number.isNaN(t)) return null;
   const d = new Date(t); // parsed in the server's local time zone, so read it back the same way
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Picks links for one result under a strict rule: only addresses Google Search itself returned for it,
+ * or addresses we opened and saw the result on. Anything the model typed that can't be confirmed is never used.
+ * Returns null when no real link is left (the result is then dropped).
+ */
+export async function chooseRealLinks(o: {
+  lineResults: string[]; // Google's own result links written in this result's line (already resolved)
+  supportResults: string[]; // pages Google tied to this result's text (already resolved)
+  siteResults: string[]; // other Google results on the same site as the model's link (need confirming)
+  typed: string | undefined; // the link the model typed itself (needs confirming)
+  title: string;
+  reference?: string;
+}): Promise<{ url: string; alt: string | null; listing: boolean } | null> {
+  const real = (u: string | undefined): u is string => Boolean(u && /^https?:\/\//.test(u) && !/vertexaisearch\.cloud\.google\.com/.test(u));
+  const confirmed = async (u: string) => !looksInvented(u) && (await pageShows(u, o.reference, o.title));
+  const google = [...new Set([...o.lineResults, ...o.supportResults].filter(real))];
+  const picks: string[] = [];
+  // 1. Google's result pages for this exact result (single adverts before job-board lists).
+  for (const u of google.filter((u) => !isListingPage(u))) if (await linkWorks(u)) picks.push(u);
+  // 2. The model's own link, only when the page really shows this result.
+  if (real(o.typed) && !picks.includes(o.typed) && !google.includes(o.typed) && (await confirmed(o.typed))) picks.unshift(o.typed);
+  // 3. Other Google results on the same site, only when the page shows this result.
+  if (!picks.length) for (const u of o.siteResults.filter(real)) if (!picks.includes(u) && (await confirmed(u))) { picks.push(u); break; }
+  if (picks.length) return { url: picks[0], alt: picks.find((u) => u !== picks[0]) ?? null, listing: false };
+  // 4. Last resort: a job-board / tender-site list page Google returned for this result (labelled as a list, not an advert).
+  const list = google.find((u) => isListingPage(u));
+  return list ? { url: list, alt: null, listing: true } : null;
 }
 
 /** Job-board links whose ID doesn't have the board's real format were made up by the model. */
@@ -358,32 +387,10 @@ If you find no open vacancies, output exactly: NONE`;
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
   const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
-  const drafted = drafts
-    .map((d) => {
-      let webs = backing(d);
-      const link = urlIn(d);
-      // Google's own search-result link in the reply = Gemini really searched; it is resolved (and checked) below.
-      if (!webs.length && link && GROUNDING.test(link)) webs = [{ uri: link, title: "", domain: "" }];
-      // Not tied to a sentence of the reply, but the apply link is on a site Google Search returned: keep it, backed by that site.
-      if (!webs.length) {
-        const h = host(link ?? "");
-        if (h) webs = chunks.map((c) => c.web).filter((w): w is NonNullable<typeof w> => {
-          const dm = (w?.domain || w?.title || "").replace(/^www\./, "").toLowerCase();
-          return Boolean(w?.uri && dm && (h === dm || h.endsWith(`.${dm}`)));
-        });
-      }
-      return { d, webs };
-    });
-  // A direct link Google didn't vouch for is kept only if the page really shows that vacancy.
-  const checked = await Promise.all(drafted.map(async ({ d, webs }) => {
-    const link = urlIn(d);
-    if (webs.length || !link || GROUNDING.test(link) || !d.fields[0]) return { d, webs };
-    return (await pageShows(link, undefined, `${d.fields[0]} ${d.fields[1] ?? ""}`)) ? { d, webs: [{ uri: link, title: host(link), domain: host(link) }] } : { d, webs };
-  }));
-  const prelim = checked
-    .filter(({ d, webs }) => {
+  type Web = { uri?: string; title?: string; domain?: string };
+  const prelim = drafts
+    .filter((d) => {
       if (!d.fields[0]) return drop("no title");
-      if (!webs.length) return drop("not backed by a search result");
       const closes = isoDate(d.fields[6]);
       if (closes && closes < today) return drop("closing date passed");
       const k = `${d.fields[0]}|${d.fields[1] ?? ""}`.toLowerCase();
@@ -391,35 +398,47 @@ If you find no open vacancies, output exactly: NONE`;
       seen.add(k);
       return true;
     })
-    .slice(0, 15);
+    .slice(0, 15)
+    .map((d) => {
+      const typed = urlIn(d);
+      const lineGrounding = (d.lines.join(" ").match(/https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\/[^\s|)>\]]+/g) ?? []);
+      const supported = backing(d).map((w: Web) => w.uri!).filter(Boolean);
+      const h = typed && !GROUNDING.test(typed) ? host(typed) : "";
+      const sameSite = h
+        ? chunks.map((c) => c.web).filter((w): w is NonNullable<typeof w> => {
+            const dm = (w?.domain || w?.title || "").replace(/^www\./, "").toLowerCase();
+            return Boolean(w?.uri && dm && (h === dm || h.endsWith(`.${dm}`)));
+          }).map((w) => w.uri!)
+        : [];
+      return { d, typed: typed && !GROUNDING.test(typed) ? typed : undefined, lineGrounding, supported, sameSite };
+    });
 
-  // Resolve every Google search-result link once (several vacancies often share one advert page).
+  // Resolve every Google result link once (several vacancies often share one advert page).
   const resolved = new Map<string, string>();
-  await Promise.all([...new Set(prelim.flatMap(({ webs }) => webs.slice(0, 3).map((w) => w.uri!)))].map(async (u) => resolved.set(u, await resolveRedirect(u))));
-  const candidates = prelim.filter(({ webs }) => webs.some((w) => !/vertexaisearch/.test(resolved.get(w.uri!) ?? "")) || drop("search link didn't lead to a page"));
+  await Promise.all(
+    [...new Set(prelim.flatMap((x) => [...x.lineGrounding, ...x.supported.slice(0, 3), ...x.sameSite.slice(0, 3)]))].map(async (u) => resolved.set(u, await resolveRedirect(u))),
+  );
+  const r = (u: string) => resolved.get(u) ?? u;
 
-  const jobs = await Promise.all(
-    candidates.map(async ({ d, webs }): Promise<GlobalJob> => {
-      const [title, employer, location, salary, type, posted, closing, ...rest] = d.fields;
-      const sourceUrls = webs.slice(0, 3).map((w) => resolved.get(w.uri!) ?? w.uri!);
-      const sourceUrl = sourceUrls.find((u) => !/vertexaisearch/.test(u)) ?? sourceUrls[0];
-      const domains = new Set([...webs.map((w) => (w.domain || w.title || "").replace(/^www\./, "").toLowerCase()), ...sourceUrls.map(host)].filter(Boolean));
+  const picked = await Promise.all(
+    prelim.map(async (x) => {
+      const [title, employer] = x.d.fields;
+      const links = await chooseRealLinks({
+        lineResults: x.lineGrounding.map(r),
+        supportResults: x.supported.slice(0, 3).map(r),
+        siteResults: x.sameSite.slice(0, 3).map(r),
+        typed: x.typed,
+        title: `${title} ${employer ?? ""}`,
+      });
+      if (!links) drop("no real link found");
+      return { ...x, links };
+    }),
+  );
 
-      // Use Gemini's apply link only if it is on a site Google Search returned for this vacancy and it isn't a dead page.
-      const rawLink = (rest.join("|").match(/https?:\/\/[^\s|)>\]]+/) ?? [])[0];
-      const proposed = rawLink && GROUNDING.test(rawLink) ? resolved.get(rawLink) : rawLink;
-      const h = proposed ? host(proposed) : "";
-      const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
-      // A bare home page ("https://www.teachaway.com") isn't an application link: use the advert page instead.
-      const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
-      let apply = proposed && deepLink && onGroundedSite && !looksInvented(proposed) && (await linkWorks(proposed)) ? proposed : sourceUrl;
-      // The model sometimes composes a plausible address on a real site. When Google gave us a real advert page,
-      // only use the model's own link if opening it shows this vacancy.
-      const grounded = sourceUrl && !/vertexaisearch/.test(sourceUrl) && !isListingPage(sourceUrl);
-      if (apply !== sourceUrl && grounded && !sourceUrls.includes(apply) && !(await pageShows(apply, undefined, `${title} ${employer ?? ""}`))) apply = sourceUrl;
-      // Prefer a single-advert page over a job-site search page when we have both.
-      if (isListingPage(apply) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) apply = sourceUrl;
-
+  const jobs: GlobalJob[] = picked
+    .filter((x): x is typeof x & { links: NonNullable<typeof x.links> } => Boolean(x.links))
+    .map(({ d, links }) => {
+      const [title, employer, location, salary, type, posted, closing] = d.fields;
       return {
         title,
         employer: dash(employer),
@@ -430,13 +449,12 @@ If you find no open vacancies, output exactly: NONE`;
         closing: dash(closing),
         summary: dash(d.desc),
         requirements: dash(d.req),
-        url: apply,
-        listing: isListingPage(apply) || undefined,
-        sourceUrl: sourceUrl !== apply && !isListingPage(sourceUrl) ? sourceUrl : null,
-        source: (/vertexaisearch/.test(apply) ? "" : host(apply)) || (webs[0].domain || webs[0].title || "web").replace(/^www\./, ""),
+        url: links.url,
+        listing: links.listing || undefined,
+        sourceUrl: links.alt,
+        source: host(links.url),
       };
-    }),
-  );
+    });
 
   const diag = {
     query: `${role} | ${place} | lane ${p.lane}`, model: searcher.model(), attempts,

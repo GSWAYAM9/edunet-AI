@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { query, queryOne } from "./db";
-import { groundedSearcher, isListingPage, linkWorks, pageShows, parseAdvertDate, resolveRedirect } from "./global-jobs";
+import { chooseRealLinks, groundedSearcher, pageShows, parseAdvertDate, resolveRedirect } from "./global-jobs";
 
 /**
  * Live school purchase requirements from outside the platform — tenders, RFPs, RFQs and bids from schools,
@@ -147,7 +147,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), TENDER_MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 7, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 8, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -235,30 +235,9 @@ Only if your searches found nothing at all, output exactly: NONE`;
   const drop = (why: string) => { dropped[why] = (dropped[why] ?? 0) + 1; return false; };
   const seen = new Set<string>();
 
-  const drafted = drafts
-    .map((d) => {
-      let webs = backing(d);
-      const link = urlIn(d);
-      if (!webs.length && link && GROUNDING.test(link)) webs = [{ uri: link, title: "", domain: "" }];
-      if (!webs.length) {
-        const h = host(link ?? "");
-        if (h) webs = chunks.map((c) => c.web).filter((w): w is NonNullable<typeof w> => {
-          const dm = (w?.domain || w?.title || "").replace(/^www\./, "").toLowerCase();
-          return Boolean(w?.uri && dm && (h === dm || h.endsWith(`.${dm}`)));
-        });
-      }
-      return { d, webs };
-    });
-  // Direct links with no search backing: keep only if the page really shows that notice.
-  const checked = await Promise.all(drafted.map(async ({ d, webs }) => {
-    const link = urlIn(d);
-    if (webs.length || !link || GROUNDING.test(link) || !d.fields[0]) return { d, webs };
-    return (await pageShows(link, d.fields[7], d.fields[0])) ? { d, webs: [{ uri: link, title: host(link), domain: host(link) }] } : { d, webs };
-  }));
-  const prelim = checked
-    .filter(({ d, webs }) => {
+  const prelim = drafts
+    .filter((d) => {
       if (!d.fields[0]) return drop("no title");
-      if (!webs.length) return drop("not backed by a search result");
       const closes = isoDate(d.fields[6]);
       if (closes && closes < today) return drop("deadline passed");
       const pub = isoDate(d.fields[5]);
@@ -268,27 +247,57 @@ Only if your searches found nothing at all, output exactly: NONE`;
       seen.add(k);
       return true;
     })
-    .slice(0, max);
+    .slice(0, max)
+    .map((d) => {
+      const typed = urlIn(d);
+      const lineGrounding = d.lines.join(" ").match(/https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\/[^\s|)>\]]+/g) ?? [];
+      const supported = backing(d).map((w) => w.uri!).filter(Boolean);
+      const h = typed && !GROUNDING.test(typed) ? host(typed) : "";
+      const sameSite = h
+        ? chunks.map((c) => c.web).filter((w): w is NonNullable<typeof w> => {
+            const dm = (w?.domain || w?.title || "").replace(/^www\./, "").toLowerCase();
+            return Boolean(w?.uri && dm && (h === dm || h.endsWith(`.${dm}`)));
+          }).map((w) => w.uri!)
+        : [];
+      return { d, typed: typed && !GROUNDING.test(typed) ? typed : undefined, lineGrounding, supported, sameSite };
+    });
 
   const resolved = new Map<string, string>();
-  await Promise.all([...new Set(prelim.flatMap(({ d, webs }) => [...webs.slice(0, 3).map((w) => w.uri!), ...(GROUNDING.test(urlIn(d) ?? "") ? [urlIn(d)!] : [])]))].map(async (u) => resolved.set(u, await resolveRedirect(u))));
-  const candidates = prelim.filter(({ webs }) => webs.some((w) => !/vertexaisearch/.test(resolved.get(w.uri!) ?? "")) || drop("search link didn't lead to a page"));
+  await Promise.all(
+    [...new Set(prelim.flatMap((x) => [...x.lineGrounding, ...x.supported.slice(0, 3), ...x.sameSite.slice(0, 3)]))].map(async (u) => resolved.set(u, await resolveRedirect(u))),
+  );
+  const r = (u: string) => resolved.get(u) ?? u;
 
-  const tenders = await Promise.all(
-    candidates.map(async ({ d, webs }): Promise<GlobalTender> => {
+  const picked = await Promise.all(
+    prelim.map(async (x) => {
+      const links = await chooseRealLinks({
+        lineResults: x.lineGrounding.map(r),
+        supportResults: x.supported.slice(0, 3).map(r),
+        siteResults: x.sameSite.slice(0, 3).map(r),
+        typed: x.typed,
+        title: x.d.fields[0],
+        reference: dash(x.d.fields[7]) ?? undefined,
+      });
+      return { ...x, links };
+    }),
+  );
+
+  // One page can't be the notice for two different tenders: keep it only for the tender(s) it really shows.
+  const uses = new Map<string, number>();
+  for (const x of picked) if (x.links) uses.set(x.links.url, (uses.get(x.links.url) ?? 0) + 1);
+  await Promise.all(
+    picked.map(async (x) => {
+      if (!x.links || (uses.get(x.links.url) ?? 0) < 2) return;
+      if (await pageShows(x.links.url, dash(x.d.fields[7]) ?? undefined, x.d.fields[0])) return;
+      const alt = x.links.alt && (uses.get(x.links.alt) ?? 0) < 1 ? x.links.alt : null;
+      x.links = alt ? { url: alt, alt: null, listing: false } : null;
+    }),
+  );
+
+  const tenders: GlobalTender[] = picked
+    .filter((x) => x.links || drop("no real link found"))
+    .map(({ d, links }) => {
       const [title, buyer, location, value, quantity, published, closing, reference] = d.fields;
-      const sourceUrls = webs.slice(0, 3).map((w) => resolved.get(w.uri!) ?? w.uri!);
-      const sourceUrl = sourceUrls.find((u) => !/vertexaisearch/.test(u)) ?? sourceUrls[0];
-      const domains = new Set([...webs.map((w) => (w.domain || w.title || "").replace(/^www\./, "").toLowerCase()), ...sourceUrls.map(host)].filter(Boolean));
-      const rawLink = urlIn(d);
-      const proposed = rawLink && GROUNDING.test(rawLink) ? resolved.get(rawLink) : rawLink;
-      const h = proposed ? host(proposed) : "";
-      const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
-      const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
-      let url = proposed && !/vertexaisearch/.test(proposed) && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
-      if (isListingPage(url) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) url = sourceUrl;
-      // Same rule as jobs: a model-composed link only beats Google's page if opening it shows this notice.
-      if (url !== sourceUrl && sourceUrl && !/vertexaisearch/.test(sourceUrl) && !isListingPage(sourceUrl) && !sourceUrls.includes(url) && !(await pageShows(url, reference, title))) url = sourceUrl;
       return {
         title,
         buyer: /^(school|university|college|ministry|district|school district|department)$/i.test(buyer ?? "") ? null : dash(buyer?.replace(/_\d+$/, "")),
@@ -300,25 +309,12 @@ Only if your searches found nothing at all, output exactly: NONE`;
         reference: dash(reference),
         description: dash(d.desc),
         eligibility: dash(d.elig),
-        url,
-        sourceUrl: sourceUrl !== url ? sourceUrl : null,
-        source: (/vertexaisearch/.test(url) ? "" : host(url)) || (webs[0].domain || webs[0].title || "web").replace(/^www\./, ""),
+        url: links!.url,
+        listing: links!.listing || undefined,
+        sourceUrl: links!.alt,
+        source: host(links!.url),
       };
-    }),
-  );
-
-  // A link shared by two different notices (or a search/list page) can't be the right page for both: send people to a search for the notice instead.
-  const uses = new Map<string, number>();
-  for (const t of tenders) uses.set(t.url, (uses.get(t.url) ?? 0) + 1);
-  for (const t of tenders) {
-    if ((uses.get(t.url) ?? 0) > 1 || isListingPage(t.url) || /vertexaisearch/.test(t.url)) {
-      const q = [t.title, t.buyer, t.reference, "tender"].filter(Boolean).join(" ");
-      t.url = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-      t.listing = true;
-      t.source = t.sourceUrl ? host(t.sourceUrl) || t.source : t.source;
-      if (t.sourceUrl && (uses.get(t.sourceUrl) ?? 0) > 1) t.sourceUrl = null;
-    }
-  }
+    });
 
   const diag = {
     query: `${what} | ${where} | lane ${p.lane}`, model: searcher.model(), attempts,

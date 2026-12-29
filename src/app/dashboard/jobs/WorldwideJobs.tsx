@@ -163,7 +163,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
                   {j.requirements && <p className="mt-2 text-sm text-ink-900/65"><b className="font-semibold text-ink-900/80">Requirements:</b> {j.requirements}</p>}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a href={j.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm w-fit">
-                      {j.listing ? "Find this job" : "Apply"} <ExternalLink size={13} />
+                      {j.listing ? "View job listing" : "Apply"} <ExternalLink size={13} />
                     </a>
                     {j.sourceUrl && (
                       <a href={j.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm w-fit">

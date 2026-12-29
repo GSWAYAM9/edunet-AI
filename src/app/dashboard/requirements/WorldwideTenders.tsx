@@ -181,7 +181,7 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
                   {t.eligibility && <p className="mt-2 text-sm text-ink-900/65"><b className="font-semibold text-ink-900/80">How to bid:</b> {t.eligibility}</p>}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a href={t.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm w-fit">
-                      {t.listing ? "Find this tender" : <>View tender &amp; bid</>} <ExternalLink size={13} />
+                      {t.listing ? "View tender listing" : <>View tender &amp; bid</>} <ExternalLink size={13} />
                     </a>
                     {t.sourceUrl && (
                       <a href={t.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm w-fit">

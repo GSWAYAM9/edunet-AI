@@ -30,14 +30,17 @@ export async function latestNews(limit = 20, offset = 0) {
      ORDER BY fetched_at DESC, id DESC LIMIT $1 OFFSET $2`, [limit, offset]);
 }
 
-/** True (and claims the refresh) if news is older than REFRESH_HOURS. Only one request wins the claim. */
-export async function claimRefresh(): Promise<boolean> {
+/** When someone taps Refresh, news this old is fetched again (shared by everyone, so it costs at most one round an hour). */
+const MANUAL_MINUTES = 60;
+
+/** True (and claims the refresh) if news is older than the interval (REFRESH_HOURS by default). Only one request wins the claim. */
+export async function claimRefresh(minutes = REFRESH_HOURS * 60): Promise<boolean> {
   if (!process.env.GEMINI_API_KEY) return false;
   const row = await queryOne<{ key: string }>(
     `INSERT INTO app_meta (key, done_at) VALUES ('edu_news_refresh', now())
      ON CONFLICT (key) DO UPDATE SET done_at = now()
-       WHERE app_meta.done_at < now() - ($1 || ' hours')::interval
-     RETURNING key`, [String(REFRESH_HOURS)]);
+       WHERE app_meta.done_at < now() - ($1 || ' minutes')::interval
+     RETURNING key`, [String(minutes)]);
   return Boolean(row);
 }
 
@@ -107,11 +110,18 @@ export async function refreshNews(): Promise<{ added: number; found: number }> {
   return { added, found };
 }
 
-/** Refreshes in the background after the response is sent, if the news is due. */
-export async function refreshIfDue(schedule: (task: () => Promise<unknown>) => void) {
+/**
+ * Refreshes in the background after the response is sent, if the news is due.
+ * manual = someone tapped Refresh: news older than an hour is fetched again. Returns true if a fetch started.
+ */
+export async function refreshIfDue(schedule: (task: () => Promise<unknown>) => void, manual = false): Promise<boolean> {
   try {
-    if (await claimRefresh()) schedule(() => refreshNews().catch((e) => console.error("[edu-news] refresh failed", (e as Error).message)));
+    if (await claimRefresh(manual ? MANUAL_MINUTES : undefined)) {
+      schedule(() => refreshNews().catch((e) => console.error("[edu-news] refresh failed", (e as Error).message)));
+      return true;
+    }
   } catch (e) {
     console.error("[edu-news] claim failed", (e as Error).message);
   }
+  return false;
 }

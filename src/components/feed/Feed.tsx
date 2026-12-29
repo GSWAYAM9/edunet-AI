@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileText, ImageIcon, Loader2, PlaySquare, X } from "lucide-react";
+import { ArrowUp, FileText, ImageIcon, Loader2, PlaySquare, RefreshCw, X } from "lucide-react";
 import { FeedAvatar, PostCard, type Media, type Post } from "./PostCard";
 import { NewsCard, type News } from "./NewsCard";
 
@@ -231,6 +231,80 @@ export function Feed({ me, initial, initialNext, mode = "home", userId, initialN
     return () => io.disconnect();
   }, [next, tab, load, wantsPosts, wantsNews, newsNext, loadNews]);
 
+  // ---- Refresh (LinkedIn-style): a button, plus a "New posts" pill when something new arrives ----
+  const [refreshing, setRefreshing] = useState(false);
+  const [fetchingNews, setFetchingNews] = useState(false);
+  const [fresh, setFresh] = useState<{ posts: number; news: number } | null>(null);
+  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  const [, tick] = useState(0);
+  const postsRef = useRef(posts);
+  const newsRef = useRef(news);
+  postsRef.current = posts;
+  newsRef.current = news;
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const fetchTop = useCallback(async (askForLatestNews: boolean) => {
+    const [pr, nr] = await Promise.all([
+      fetch(`/api/posts/feed?tab=foryou`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`/api/news?offset=0${askForLatestNews ? "&refresh=1" : ""}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]);
+    return { pr, nr } as { pr: { posts: Post[]; next: string | null } | null; nr: { items: News[]; next: number | null; refreshing?: boolean } | null };
+  }, []);
+
+  /** Loads the newest posts and news to the top of the feed. */
+  const refresh = useCallback(async (askForLatestNews = true) => {
+    if (mode !== "home") return;
+    setRefreshing(true);
+    setFresh(null);
+    try {
+      const { pr, nr } = await fetchTop(askForLatestNews);
+      if (pr) { setPosts(pr.posts); setNext(pr.next); }
+      if (nr) { setNews(nr.items); setNewsNext(nr.next); }
+      setUpdatedAt(Date.now());
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      // A world-news search was started: it takes about a minute, so pick up its stories as they land.
+      if (nr?.refreshing) {
+        setFetchingNews(true);
+        timers.current.forEach(clearTimeout);
+        timers.current = [45_000, 90_000].map((ms, i) => setTimeout(async () => {
+          const { nr: later } = await fetchTop(false);
+          if (later) {
+            const known = new Set(newsRef.current.map((n) => n.id));
+            const added = later.items.filter((n) => !known.has(n.id));
+            if (added.length) { setNews((cur) => [...added, ...cur.filter((n) => !added.some((a) => a.id === n.id))]); setUpdatedAt(Date.now()); }
+          }
+          if (i === 1) setFetchingNews(false);
+        }, ms));
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [mode, fetchTop]);
+
+  // Every minute while the page is open, check quietly for new posts or news and offer them (like LinkedIn's "New posts").
+  useEffect(() => {
+    if (mode !== "home") return;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { pr, nr } = await fetchTop(false);
+      const havePosts = new Set(postsRef.current.map((p) => p.id));
+      const haveNews = new Set(newsRef.current.map((n) => n.id));
+      const newPosts = (pr?.posts ?? []).filter((p) => !havePosts.has(p.id) && p.user_id !== me.id).length;
+      const newNews = (nr?.items ?? []).filter((n) => !haveNews.has(n.id)).length;
+      if (newPosts || newNews) setFresh({ posts: newPosts, news: newNews });
+    };
+    const every = setInterval(check, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    const clock = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => { clearInterval(every); clearInterval(clock); document.removeEventListener("visibilitychange", onVisible); timers.current.forEach(clearTimeout); };
+  }, [mode, fetchTop, me.id]);
+
+  const since = (() => {
+    const m = Math.floor((Date.now() - updatedAt) / 60_000);
+    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`;
+  })();
+
   useEffect(() => {
     if (mode === "home" && sp.get("compose")) {
       const c = sp.get("compose");
@@ -274,7 +348,35 @@ export function Feed({ me, initial, initialNext, mode = "home", userId, initialN
             </div>
           </div>
           {toast && <p className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{toast}</p>}
-          <div className="flex items-center gap-2 px-1 text-xs text-ink-900/45"><span className="h-px flex-1 bg-ink-900/10" /> Posts from the community and education news from around the world</div>
+          <div className="flex items-center gap-2 px-1 text-xs text-ink-900/45">
+            <span className="h-px flex-1 bg-ink-900/10" />
+            <span className="hidden sm:inline">Posts from the community and education news from around the world</span>
+            <span className="sm:hidden">Posts &amp; education news</span>
+            <button
+              type="button"
+              onClick={() => refresh(true)}
+              disabled={refreshing}
+              title={`Updated ${since}. Get the latest posts and news`}
+              className="ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink-900/15 bg-white px-3 py-1.5 text-xs font-semibold text-ink-800 shadow-sm transition hover:border-gold-500 hover:text-gold-600 disabled:opacity-60"
+            >
+              <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+          <div className="flex items-center justify-end gap-1.5 px-1 text-[11px] text-ink-900/40" aria-live="polite">
+            {fetchingNews ? (<><Loader2 size={11} className="animate-spin" /> Fetching the latest education news from around the world…</>) : <>Updated {since}</>}
+          </div>
+          {fresh && (
+            <div className="pointer-events-none sticky top-20 z-30 flex justify-center">
+              <button
+                type="button"
+                onClick={() => refresh(false)}
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-gold-600/30 transition hover:bg-gold-600"
+              >
+                <ArrowUp size={15} />
+                {fresh.posts && fresh.news ? "New posts and news" : fresh.posts ? `${fresh.posts} new post${fresh.posts === 1 ? "" : "s"}` : "New education news"}
+              </button>
+            </div>
+          )}
         </>
       )}
 

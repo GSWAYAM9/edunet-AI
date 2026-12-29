@@ -13,6 +13,7 @@ export const maxDuration = 120;
 
 const Params = z.object({
   category: z.string().refine((c) => VENDOR_CATEGORIES.includes(c), "Unsupported category"),
+  custom: z.string().max(80).optional(),
   country: z.string().refine((c) => c === WORLDWIDE || GLOBAL_COUNTRIES.includes(c), "Unsupported country"),
   state: z.string().max(60).optional(),
   city: z.string().max(60).optional(),
@@ -34,6 +35,9 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const parsed = Params.safeParse(sp);
   if (!parsed.success) return NextResponse.json({ error: "Choose a category and a country." }, { status: 400 });
+  if (parsed.data.category === "Other" && !parsed.data.custom?.trim() && !parsed.data.keywords?.trim()) {
+    return NextResponse.json({ error: "Type your category (for example: solar panels, sports equipment)." }, { status: 400 });
+  }
 
   const used = await queryOne<{ n: number }>(
     `SELECT count(*)::int AS n FROM ai_messages WHERE user_id=$1 AND channel='tenders' AND created_at > now() - interval '1 hour'`,

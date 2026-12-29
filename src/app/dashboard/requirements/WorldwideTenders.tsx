@@ -20,7 +20,7 @@ const COUNTRY_LANES = ["National portals", "State & local portals", "Schools, di
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 export function WorldwideTenders({ categories, countries, defaultCategory }: { categories: string[]; countries: string[]; defaultCategory: string }) {
-  const [form, setForm] = useState({ category: categories.includes(defaultCategory) ? defaultCategory : categories[0], country: "Worldwide", state: "", city: "", keywords: "" });
+  const [form, setForm] = useState({ category: categories.includes(defaultCategory) ? defaultCategory : categories[0], custom: "", country: "Worldwide", state: "", city: "", keywords: "" });
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +88,18 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
           <select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
             {categories.map((c) => <option key={c}>{c}</option>)}
           </select>
+          {form.category === "Other" && (
+            <input
+              className="input mt-2"
+              value={form.custom}
+              onChange={(e) => setForm({ ...form, custom: e.target.value })}
+              placeholder="Type your category, e.g. solar panels"
+              maxLength={80}
+              required
+              autoFocus
+              aria-label="Your category"
+            />
+          )}
         </div>
         <div>
           <label className="label">Country</label>
@@ -164,7 +176,7 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
                 <article key={`${t.url}-${i}`} className="card p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="chip">{searched.category}</span>
+                      <span className="chip">{searched.category === "Other" && searched.custom.trim() ? searched.custom.trim() : searched.category}</span>
                       <h3 className="mt-2 font-bold">{t.title}</h3>
                       {t.buyer && <p className="flex items-center gap-1.5 text-sm text-ink-900/65"><Building2 size={13} /> {t.buyer}</p>}
                     </div>

@@ -33,7 +33,7 @@ export type TenderSearch = {
   note?: string;
   diag?: Record<string, unknown>;
 };
-export type TenderParams = { category: string; country: string; state?: string; city?: string; keywords?: string; lane?: number };
+export type TenderParams = { category: string; custom?: string; country: string; state?: string; city?: string; keywords?: string; lane?: number };
 
 export const WORLDWIDE = "Worldwide";
 /** Each search fans out into 5 parallel lanes; "More results" runs the next 5 (15 kinds of source in all). */
@@ -141,6 +141,8 @@ const GROUNDING = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-
 export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch> {
   const params = {
     category: p.category,
+    // "Other": the vendor types their own category (e.g. "solar panels", "sports equipment").
+    custom: p.category === "Other" ? (p.custom ?? "").replace(/\s+/g, " ").trim().slice(0, 80) : "",
     country: p.country.trim(),
     state: p.country === WORLDWIDE ? "" : (p.state ?? "").trim().slice(0, 60),
     city: p.country === WORLDWIDE ? "" : (p.city ?? "").trim().slice(0, 60),
@@ -174,9 +176,10 @@ async function fromWeb(p: Required<TenderParams>): Promise<TenderSearch> {
   const where = p.city ? `in or near ${p.city}, ${L.where.replace(/^in /, "")}` : L.where;
   const max = 12;
   const hint = L.focus;
-  const what = [p.keywords, CATEGORY_TERMS[p.category] ?? p.category].filter(Boolean).join(" — ");
+  const label = p.custom || p.category;
+  const what = [p.keywords, p.custom ? `${p.custom} for schools, colleges or universities` : CATEGORY_TERMS[p.category] ?? p.category].filter(Boolean).join(" — ");
   const prompt = `Search Google for as many open tenders, RFPs, RFQs, EOIs or bids as you can from schools, school districts, universities, colleges or education departments ${where} for: ${what}.
-Run several different searches${L.words === "alt" ? ` using procurement wording (${ALT_WORDS})` : ""}, for example "${p.keywords || p.category} tender school", "${p.keywords || p.category} RFP school district", "${p.keywords || p.category} bid university", "supply of ${p.keywords || p.category} for schools tender", and keep going until you have at least 8 notices or have truly run out.
+Run several different searches${L.words === "alt" ? ` using procurement wording (${ALT_WORDS})` : ""}, for example "${p.keywords || label} tender school", "${p.keywords || label} RFP school district", "${p.keywords || label} bid university", "supply of ${p.keywords || label} for schools tender", and keep going until you have at least 8 notices or have truly run out.
 Today's date: ${new Date().toISOString().slice(0, 10)}. Prefer notices published in the last 60 days whose bid deadline is after today.
 ${hint}
 Rules:

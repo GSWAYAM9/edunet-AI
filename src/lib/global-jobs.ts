@@ -173,7 +173,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 8, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 9, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -411,6 +411,10 @@ If you find no open vacancies, output exactly: NONE`;
       // A bare home page ("https://www.teachaway.com") isn't an application link: use the advert page instead.
       const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
       let apply = proposed && deepLink && onGroundedSite && !looksInvented(proposed) && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      // The model sometimes composes a plausible address on a real site. When Google gave us a real advert page,
+      // only use the model's own link if opening it shows this vacancy.
+      const grounded = sourceUrl && !/vertexaisearch/.test(sourceUrl) && !isListingPage(sourceUrl);
+      if (apply !== sourceUrl && grounded && !sourceUrls.includes(apply) && !(await pageShows(apply, undefined, `${title} ${employer ?? ""}`))) apply = sourceUrl;
       // Prefer a single-advert page over a job-site search page when we have both.
       if (isListingPage(apply) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) apply = sourceUrl;
 

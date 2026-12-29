@@ -147,7 +147,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), TENDER_MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 6, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 7, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -287,6 +287,8 @@ Only if your searches found nothing at all, output exactly: NONE`;
       const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
       let url = proposed && !/vertexaisearch/.test(proposed) && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
       if (isListingPage(url) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) url = sourceUrl;
+      // Same rule as jobs: a model-composed link only beats Google's page if opening it shows this notice.
+      if (url !== sourceUrl && sourceUrl && !/vertexaisearch/.test(sourceUrl) && !isListingPage(sourceUrl) && !sourceUrls.includes(url) && !(await pageShows(url, reference, title))) url = sourceUrl;
       return {
         title,
         buyer: /^(school|university|college|ministry|district|school district|department)$/i.test(buyer ?? "") ? null : dash(buyer?.replace(/_\d+$/, "")),

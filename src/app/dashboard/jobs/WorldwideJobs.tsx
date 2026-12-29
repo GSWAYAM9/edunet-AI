@@ -151,7 +151,6 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
                       <h3 className="font-bold">{j.title}</h3>
                       {j.employer && <p className="flex items-center gap-1.5 text-sm text-ink-900/65"><Building2 size={13} /> {j.employer}</p>}
                     </div>
-                    <span className="chip shrink-0">{j.source}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {j.location && <span className="chip"><MapPin size={12} /> {j.location}</span>}
@@ -164,7 +163,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
                   {j.requirements && <p className="mt-2 text-sm text-ink-900/65"><b className="font-semibold text-ink-900/80">Requirements:</b> {j.requirements}</p>}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a href={j.url} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary btn-sm w-fit">
-                      {j.listing ? `Find it on ${j.source}` : "Apply"} <ExternalLink size={13} />
+                      {j.listing ? "Find this job" : "Apply"} <ExternalLink size={13} />
                     </a>
                     {j.sourceUrl && (
                       <a href={j.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-ghost btn-sm w-fit">

@@ -168,7 +168,6 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
                       <h3 className="mt-2 font-bold">{t.title}</h3>
                       {t.buyer && <p className="flex items-center gap-1.5 text-sm text-ink-900/65"><Building2 size={13} /> {t.buyer}</p>}
                     </div>
-                    <span className="chip shrink-0">{t.source}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {t.location && <span className="chip"><MapPin size={12} /> {t.location}</span>}

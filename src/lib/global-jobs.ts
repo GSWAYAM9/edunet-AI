@@ -173,7 +173,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 7, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 8, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -208,6 +208,20 @@ export function parseAdvertDate(v: string | undefined | null, country = ""): str
   if (Number.isNaN(t)) return null;
   const d = new Date(t); // parsed in the server's local time zone, so read it back the same way
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Job-board links whose ID doesn't have the board's real format were made up by the model. */
+export function looksInvented(url: string): boolean {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.toLowerCase();
+    if (/(^|\.)indeed\./.test(h) && u.searchParams.has("jk")) return !/^[0-9a-f]{16}$/i.test(u.searchParams.get("jk") ?? "");
+    if (/(^|\.)naukri\.com$/.test(h) && /job-listings-/.test(u.pathname)) return /0{6}\/?$/.test(u.pathname) || !/-\d{12}\/?$/.test(u.pathname);
+    if (/(^|\.)linkedin\.com$/.test(h) && /\/jobs\/view\//.test(u.pathname)) return !/\/jobs\/view\/(?:[^/]*-)?\d{8,}\/?$/.test(u.pathname);
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /** Job-site search / listing pages (many jobs on one page) rather than one advert. */
@@ -396,7 +410,7 @@ If you find no open vacancies, output exactly: NONE`;
       const onGroundedSite = Boolean(h) && [...domains].some((dm) => h === dm || h.endsWith(`.${dm}`) || dm.endsWith(`.${h}`));
       // A bare home page ("https://www.teachaway.com") isn't an application link: use the advert page instead.
       const deepLink = (() => { try { const u = new URL(proposed ?? ""); return u.pathname.length > 1 || u.search.length > 1; } catch { return false; } })();
-      let apply = proposed && deepLink && onGroundedSite && (await linkWorks(proposed)) ? proposed : sourceUrl;
+      let apply = proposed && deepLink && onGroundedSite && !looksInvented(proposed) && (await linkWorks(proposed)) ? proposed : sourceUrl;
       // Prefer a single-advert page over a job-site search page when we have both.
       if (isListingPage(apply) && sourceUrl && !isListingPage(sourceUrl) && !/vertexaisearch/.test(sourceUrl)) apply = sourceUrl;
 

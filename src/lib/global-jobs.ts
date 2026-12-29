@@ -173,7 +173,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 9, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 10, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -217,6 +217,8 @@ export function looksInvented(url: string): boolean {
     const h = u.hostname.toLowerCase();
     if (/(^|\.)indeed\./.test(h) && u.searchParams.has("jk")) return !/^[0-9a-f]{16}$/i.test(u.searchParams.get("jk") ?? "");
     if (/(^|\.)naukri\.com$/.test(h) && /job-listings-/.test(u.pathname)) return /0{6}\/?$/.test(u.pathname) || !/-\d{12}\/?$/.test(u.pathname);
+    if (/(^|\.)simplyhired\./.test(h) && /^\/job\//.test(u.pathname)) return /^\/job\/[a-z]+(-[a-z]+){2,}\/?$/i.test(u.pathname);
+    if (/(^|\.)glassdoor\./.test(h) && /job-listing/.test(u.pathname)) return !/jl=\d{6,}|JV_KO|_IL\./i.test(url);
     if (/(^|\.)linkedin\.com$/.test(h) && /\/jobs\/view\//.test(u.pathname)) return !/\/jobs\/view\/(?:[^/]*-)?\d{8,}\/?$/.test(u.pathname);
     return false;
   } catch {

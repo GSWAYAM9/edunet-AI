@@ -173,7 +173,7 @@ export async function searchGlobalJobs(p: GlobalParams): Promise<GlobalSearch> {
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ v: 11, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ v: 12, ...params }).toLowerCase()).digest("hex");
 
   await ensureCache();
   const cached = await queryOne<{ data: GlobalSearch }>(
@@ -210,6 +210,34 @@ export function parseAdvertDate(v: string | undefined | null, country = ""): str
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+const GENERIC = new Set(("principal principals head heads school schools teacher teachers teaching vice deputy jobs job vacancy vacancies career careers hiring recruitment " +
+  "public private international global academy education educational institution institutions group groups trust society college university services management " +
+  "india indian tamil nadu state city senior secondary higher matric matriculation primary english cbse icse cambridge with from for and the new").split(" "));
+const words = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFKD").match(/[a-z]{4,}/g) ?? [];
+
+/** A site's bare home page is never an advert. */
+export function isHomePage(url: string): boolean {
+  try { const u = new URL(url); return u.pathname.replace(/\/+$/, "") === "" && !u.search; } catch { return true; }
+}
+
+/**
+ * Rejects a real page that belongs to a different job: when the address spells out an employer or place in words
+ * (e.g. naukri "…headmaster-velammal-nexus-chennai…"), it must mention this result's employer, or for a list page its place.
+ */
+export function linkFits(url: string, owner?: string | null, place?: string | null): boolean {
+  let slug: string[];
+  try { slug = words(decodeURIComponent(new URL(url).pathname)).filter((w) => !GENERIC.has(w)); } catch { return false; }
+  if (slug.length < 2) return true; // address carries no names (ID-style links): nothing to compare
+  const ownerWords = words(owner).filter((w) => !GENERIC.has(w));
+  const placeWords = words(place).filter((w) => !GENERIC.has(w));
+  const hit = (ws: string[]) => ws.some((w) => slug.some((x) => x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))));
+  if (isListingPage(url)) return !placeWords.length || hit(placeWords);
+  // The page is on the employer's own site, or its address names the employer (or at least the place when the employer is anonymous).
+  const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ""; } })();
+  if (ownerWords.some((w) => host.includes(w.slice(0, 5)))) return true;
+  return ownerWords.length ? hit(ownerWords) : !placeWords.length || hit(placeWords);
+}
+
 /**
  * Picks links for one result under a strict rule: only addresses Google Search itself returned for it,
  * or addresses we opened and saw the result on. Anything the model typed that can't be confirmed is never used.
@@ -222,8 +250,11 @@ export async function chooseRealLinks(o: {
   typed: string | undefined; // the link the model typed itself (needs confirming)
   title: string;
   reference?: string;
+  owner?: string | null; // employer / buyer
+  place?: string | null; // city, state, country
 }): Promise<{ url: string; alt: string | null; listing: boolean } | null> {
-  const real = (u: string | undefined): u is string => Boolean(u && /^https?:\/\//.test(u) && !/vertexaisearch\.cloud\.google\.com/.test(u));
+  const fits = (u: string) => linkFits(u, o.owner, o.place);
+  const real = (u: string | undefined): u is string => Boolean(u && /^https?:\/\//.test(u) && !/vertexaisearch\.cloud\.google\.com/.test(u) && !isHomePage(u) && fits(u));
   const confirmed = async (u: string) => !looksInvented(u) && (await pageShows(u, o.reference, o.title));
   const google = [...new Set([...o.lineResults, ...o.supportResults].filter(real))];
   const picks: string[] = [];
@@ -429,6 +460,8 @@ If you find no open vacancies, output exactly: NONE`;
         siteResults: x.sameSite.slice(0, 3).map(r),
         typed: x.typed,
         title: `${title} ${employer ?? ""}`,
+        owner: employer,
+        place: x.d.fields[2],
       });
       if (!links) drop("no real link found");
       return { ...x, links };

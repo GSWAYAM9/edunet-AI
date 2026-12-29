@@ -147,7 +147,7 @@ export async function searchGlobalTenders(p: TenderParams): Promise<TenderSearch
     keywords: (p.keywords ?? "").trim().slice(0, 80),
     lane: Math.min(Math.max(p.lane ?? 1, 1), TENDER_MAX_LANE),
   };
-  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 8, ...params }).toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify({ kind: "tenders", v: 9, ...params }).toLowerCase()).digest("hex");
   await ensureCache();
   const cached = await queryOne<{ data: TenderSearch }>(
     `SELECT data FROM ext_job_cache WHERE key=$1 AND fetched_at > now() - ($2 || ' hours')::interval`,
@@ -277,6 +277,8 @@ Only if your searches found nothing at all, output exactly: NONE`;
         typed: x.typed,
         title: x.d.fields[0],
         reference: dash(x.d.fields[7]) ?? undefined,
+        owner: x.d.fields[1],
+        place: x.d.fields[2],
       });
       return { ...x, links };
     }),

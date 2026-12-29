@@ -471,3 +471,30 @@ CREATE TABLE IF NOT EXISTS education_news (
   fetched_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS education_news_fetched_idx ON education_news (fetched_at DESC, id DESC);
+
+-- ───────────── Security: close Supabase's public Data API ─────────────
+-- The app talks to Postgres directly as the table owner, which Row-Level Security does not restrict.
+-- Supabase also exposes every table in "public" through its REST/GraphQL API to the anon and authenticated
+-- roles. With RLS enabled and no policies those roles can read and change nothing; revoking their
+-- privileges closes the path completely, including for tables added later (Better Auth's included).
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity LOOP
+    BEGIN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.relname);
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE NOTICE 'could not enable RLS on %', t.relname;
+    END;
+  END LOOP;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM anon, authenticated;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon, authenticated;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES    FROM anon, authenticated;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+  END IF;
+END $$;

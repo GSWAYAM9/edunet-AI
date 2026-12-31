@@ -52,7 +52,7 @@ export async function GET(req: Request) {
     const msg = timedOut
       ? "The search took too long. Please try again, or add a city or subject to narrow it."
       : status === 429 && /quota|billing|RESOURCE_EXHAUSTED/i.test(m)
-      ? "Worldwide search has reached its Gemini usage limit for now. Please try again later."
+      ? "Worldwide search has reached its usage limit for now. Please try again later."
       : status === 429
         ? "Live search is busy right now. Please try again in a minute."
         : "Live job search is temporarily unavailable. Please try again.";

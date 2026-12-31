@@ -7,8 +7,8 @@ type Job = { title: string; employer: string | null; location: string | null; sa
 type Result = { jobs: Job[]; searchWidget?: string | null; cached: boolean; done: number; failed: number; error?: string };
 
 const LANES_PER_PAGE = 5;
-const LANE_NAMES = ["Major job boards", "LinkedIn & Indeed", "School career pages", "Government & public schools", "Education recruiters",
-  "Job boards (other titles)", "LinkedIn, Indeed & Glassdoor", "School groups", "Posted this week", "Newspapers & associations",
+const LANE_NAMES = ["Major job boards", "Popular job sites", "School career pages", "Government & public schools", "Education recruiters",
+  "Job boards (other titles)", "More job sites", "School groups", "Posted this week", "Newspapers & associations",
   "Regional job sites", "Curriculum-specific schools", "International & private schools", "Last 30 days", "Job boards (deeper)"];
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -112,7 +112,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
 
       <p className="mb-5 flex items-start gap-2 text-xs text-ink-900/55">
         <Globe size={14} className="mt-0.5 shrink-0" />
-        Each search runs 5 live Google searches at once (job boards, LinkedIn &amp; Indeed, school career pages, government schools and recruiters), and &ldquo;More results&rdquo; searches 10 more kinds of source. You apply on the employer&apos;s own site; always check the details there before applying.
+        Each search runs 5 live web searches at once (job boards, popular job sites, school career pages, government schools and recruiters), and &ldquo;More results&rdquo; searches 10 more kinds of source. You apply on the employer&apos;s own site; always check the details there before applying.
       </p>
 
       {error && <p className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
@@ -123,7 +123,7 @@ export function WorldwideJobs({ countries, defaultCountry }: { countries: string
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
                 <b className="text-ink-900">{result.jobs.length}</b> live vacanc{result.jobs.length === 1 ? "y" : "ies"}
-                {page > 1 ? ` · page ${page}` : ""} · found by Google Gemini with Google Search{!loading && result.cached ? " · updated in the last few hours" : ""}
+                {page > 1 ? ` · page ${page}` : ""} · live from the web{!loading && result.cached ? " · updated in the last few hours" : ""}
               </span>
               {loading && <span className="flex items-center gap-1.5"><LoaderCircle size={15} className="animate-spin" /> Searching {result.done}/{LANES_PER_PAGE} sources…</span>}
             </div>

@@ -104,17 +104,15 @@ export async function POST(req: Request) {
   } catch (err) {
     const status = (err as { status?: number }).status;
     const msg = (err as Error).message || "";
-    console.error("Gemini error", status, msg.slice(0, 500));
+    console.error("AI error", status, GEMINI_MODEL, msg.slice(0, 500));
     const timedOut = (err as Error).name === "TimeoutError" || (err as Error).name === "AbortError" || /AI_TIMEOUT|aborted/i.test(msg);
     const friendly = timedOut
       ? "The AI took too long to respond. Please try again, or ask a shorter question."
       : status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg)
         ? "The AI is handling a lot of requests right now. Please wait a minute and try again."
         : status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg)
-          ? "The Gemini API key is missing or invalid. Check GEMINI_API_KEY."
-          : status === 404
-            ? `The Gemini model "${GEMINI_MODEL}" is unavailable. Set GEMINI_MODEL to a model your key can use.`
-            : "The AI service is temporarily unavailable. Please try again.";
+          ? "The AI service isn't set up correctly right now. Please try again later."
+          : "The AI service is temporarily unavailable. Please try again.";
     return NextResponse.json({ error: friendly, code: status ?? null }, { status: 502 });
   }
 }

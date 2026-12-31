@@ -22,7 +22,7 @@ export default async function ToursPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader icon={Plane} accent="bg-cyan-500" title="Educational Tours"
-        subtitle="NASA, ISRO, Europe and international student exchange — fully managed group tours." />
+        subtitle="Space centre visits, Europe and international student exchange — fully managed group tours." />
       {mine.length > 0 && (
         <div className="card mb-6 p-5">
           <p className="mb-2 text-sm font-semibold">Your tour enquiries</p>

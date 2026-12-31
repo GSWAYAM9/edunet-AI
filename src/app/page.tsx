@@ -94,7 +94,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-gold-600">The platform ecosystem</p>
           <h2 className="h-display mt-3 text-4xl font-semibold sm:text-5xl">
-            LinkedIn + Education Marketplace + AI School Management
+            Professional Network + Education Marketplace + AI School Management
           </h2>
           <p className="mt-4 text-ink-900/65">
             Not another social app — a global digital ecosystem built exclusively for school leaders, institutions and
@@ -194,7 +194,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <ul className="grid gap-3 sm:grid-cols-2">
             {([
               [ImageIcon, "Photos", "Up to six photos in a post, shown large in the feed."],
-              [PlaySquare, "Videos", "Upload a clip or paste a YouTube link — it plays right in the feed."],
+              [PlaySquare, "Videos", "Upload a clip or paste a video link — it plays right in the feed."],
               [FileText, "Articles", "Long-form writing with a headline for deeper ideas."],
               [Users, "Your network", "Follow people and switch to a feed of just your network."],
             ] as const).map(([I, t, d]) => (

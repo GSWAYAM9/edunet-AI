@@ -134,7 +134,7 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
 
       <p className="mb-5 flex items-start gap-2 text-xs text-ink-900/55">
         <Globe size={14} className="mt-0.5 shrink-0" />
-        Each search runs 5 live Google searches at once (national and state tender portals, school and university bid pages and tender aggregators, or 5 world regions for Worldwide), and &ldquo;More results&rdquo; searches 10 more kinds of source.
+        Each search runs 5 live web searches at once (national and state tender portals, school and university bid pages and tender aggregators, or 5 world regions for Worldwide), and &ldquo;More results&rdquo; searches 10 more kinds of source.
         You bid on the buyer&apos;s own portal; always check the full notice, deadline and documents there before bidding.
       </p>
 
@@ -151,7 +151,7 @@ export function WorldwideTenders({ categories, countries, defaultCategory }: { c
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
                 <b className="text-ink-900">{result.tenders.length}</b> open tender{result.tenders.length === 1 ? "" : "s"}
-                {page > 1 ? ` · page ${page}` : ""} · found by Google Gemini with Google Search{!loading && result.cached ? " · updated in the last few hours" : ""}
+                {page > 1 ? ` · page ${page}` : ""} · live from the web{!loading && result.cached ? " · updated in the last few hours" : ""}
               </span>
               {loading && <span className="flex items-center gap-1.5"><LoaderCircle size={15} className="animate-spin" /> Searching {result.done}/{LANES_PER_PAGE} sources…</span>}
             </div>

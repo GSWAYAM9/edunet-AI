@@ -69,7 +69,7 @@ function MediaGrid({ media, onOpen }: { media: Media[]; onOpen: (i: number) => v
   if (m0.type === "youtube") {
     return (
       <div className="aspect-video w-full bg-black">
-        <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${m0.url}`} title="YouTube video" loading="lazy"
+        <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${m0.url}`} title="Video" loading="lazy"
           allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
       </div>
     );

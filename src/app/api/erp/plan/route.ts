@@ -98,14 +98,13 @@ export async function POST(req: Request) {
     const msg = lastErr instanceof Error ? lastErr.message : String(lastErr ?? "");
     const friendly =
       lastErr instanceof SyntaxError ? "The plan was too long for one response. Try a shorter date range (for example one term at a time)."
-      : status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg) ? "The Gemini API key has hit its usage limit. Wait a minute and try again; if it keeps happening, check the quota or billing for the key in Google AI Studio."
-      : status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg) ? "The Gemini API key was rejected. Check GEMINI_API_KEY in Vercel."
-      : status === 404 ? `The Gemini model "${GEMINI_MODEL}" isn't available for this key. Set GEMINI_MODEL in Vercel to a model the key can use.`
+      : status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg) ? "The AI has hit its usage limit. Wait a minute and try again."
+      : status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(msg) ? "The AI service isn't set up correctly right now. Please try again later."
       : /abort|timeout|deadline/i.test(msg) ? "The AI took too long. Try a shorter date range or fewer lessons."
-      : status === 503 || /overloaded|UNAVAILABLE/i.test(msg) ? "Google's AI service is busy right now. Please try again in a minute."
+      : status === 503 || /overloaded|UNAVAILABLE/i.test(msg) ? "The AI service is busy right now. Please try again in a minute."
       : "The AI couldn't create the plan just now. Please try again.";
-    const detail = (msg.match(/"message"\s*:\s*"([^"]+)"/)?.[1] ?? msg).slice(0, 160);
-    return NextResponse.json({ error: friendly, code: status ?? null, detail }, { status: 502 });
+    console.error("[planner] AI error", status, GEMINI_MODEL, msg.slice(0, 500));
+    return NextResponse.json({ error: friendly, code: status ?? null }, { status: 502 });
   }
   const plan = normalisePlan(raw, periods);
   if (p.kind === "scheme" ? !plan.schedule.length : !plan.lessons.length) {

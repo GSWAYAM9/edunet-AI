@@ -13,6 +13,12 @@ const CAT = {
 } as const;
 
 /** One education news story in the feed. */
+/** The publisher to show; search-tool names (not real outlets) are replaced by the article's website. */
+function outlet(n: { source: string | null; url: string }) {
+  if (n.source && !/vertex|google|gemini|search/i.test(n.source)) return n.source;
+  try { return new URL(n.url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
 export function NewsCard({ n }: { n: News }) {
   const c = CAT[n.category] ?? CAT.school;
   const Icon = c.icon;
@@ -27,7 +33,7 @@ export function NewsCard({ n }: { n: News }) {
         <a href={n.url} target="_blank" rel="noopener noreferrer nofollow" className="block text-[1.05rem] font-semibold leading-snug text-ink-900 hover:text-gold-600 hover:underline">{n.title}</a>
         {n.summary && <p className="text-sm leading-relaxed text-ink-900/75">{n.summary}</p>}
         <div className="flex items-center justify-between pt-1">
-          <span className="truncate text-xs text-ink-900/50">{n.source}</span>
+          <span className="truncate text-xs text-ink-900/50">{outlet(n)}</span>
           <a href={n.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-gold-600 hover:underline">Read full story <ExternalLink size={13} /></a>
         </div>
       </div>

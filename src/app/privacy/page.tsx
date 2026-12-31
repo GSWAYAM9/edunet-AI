@@ -31,7 +31,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Supabase</strong> stores the platform database.</li>
         <li><strong>Vercel</strong> hosts the website.</li>
-        <li><strong>Google (Gemini API)</strong> processes the messages you send to the AI Assistant and AI Teacher, together with the platform data needed to answer them.</li>
+        <li><strong>Our AI service provider</strong> processes the messages you send to the AI Assistant and AI Teacher, together with the platform data needed to answer them.</li>
         <li><strong>Better Auth</strong> provides sign-in, account security and account emails.</li>
       </ul>
       <p>We do not sell your personal information and we do not show advertising.</p>

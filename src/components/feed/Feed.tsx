@@ -143,7 +143,7 @@ function ComposerModal({ me, mode: initialMode, focus, onClose, onPosted }: { me
           )}
           {showYt && media.length === 0 && (
             <p className="rounded-xl bg-paper px-3 py-2 text-xs text-ink-900/65">
-              {videoEnabled === false ? "Video uploads aren't switched on yet. " : ""}Paste a YouTube link in your post and the video will play right in the feed.
+              {videoEnabled === false ? "Video uploads aren't switched on yet. " : ""}Paste a video link in your post and the video will play right in the feed.
             </p>
           )}
           {uploading && <p className="flex items-center gap-2 text-sm text-ink-900/60"><Loader2 size={15} className="animate-spin" /> {uploading}</p>}
